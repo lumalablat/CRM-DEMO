@@ -1,0 +1,40 @@
+import express from 'express';
+import authRoutes from './auth.routes.js';
+import usersRoutes from './users.routes.js';
+import jobsRoutes from './jobs.routes.js';
+import rolesRoutes from './roles.routes.js';
+import clientsRoutes from './clients.routes.js';
+import productsRoutes from './products.routes.js';
+import quotesStoreRoutes from './quotesStore.routes.js';
+import ordersStoreRoutes from './ordersStore.routes.js';
+import receiptsStoreRoutes from './receiptsStore.routes.js';
+import projectsRoutes from './projects.routes.js';
+import specsRoutes from './specs.routes.js';
+import quotesProjectRoutes from './quotesProject.routes.js';
+import ordersProjectRoutes from './ordersProject.routes.js';
+import receiptsProjectRoutes from './receiptsProject.routes.js';
+import marketingRoutes from './marketing.routes.js';
+import pqrsRoutes from './pqrs.routes.js';
+import installationsRoutes from './installations.routes.js';
+
+const router = express.Router();
+
+router.use('/auth', authRoutes);
+router.use('/users', usersRoutes);
+router.use('/jobs', jobsRoutes);
+router.use('/roles', rolesRoutes);
+router.use('/clients', clientsRoutes);
+router.use('/products', productsRoutes);
+router.use('/quotes-store', quotesStoreRoutes);
+router.use('/orders-store', ordersStoreRoutes);
+router.use('/receipts-store', receiptsStoreRoutes);
+router.use('/projects', projectsRoutes);
+router.use('/specs', specsRoutes);
+router.use('/quotes-project', quotesProjectRoutes);
+router.use('/orders-project', ordersProjectRoutes);
+router.use('/receipts-project', receiptsProjectRoutes);
+router.use('/marketing', marketingRoutes);
+router.use('/pqrs', pqrsRoutes);
+router.use('/installations', installationsRoutes);
+
+export default router;
