@@ -1,15 +1,28 @@
 import { useState, useEffect } from 'react';
 import Breadcrumb from '../components/Breadcrumb';
-import { FiPlus, FiSearch, FiEdit, FiTrash2, FiEye, FiFilter, FiUsers, FiDownload, FiMoreVertical } from 'react-icons/fi';
+import Pagination from '../components/Pagination';
+import { FiPlus, FiSearch, FiEdit, FiTrash2, FiEye, FiFilter, FiUsers, FiDownload, FiX } from 'react-icons/fi';
 import { clientService } from '../services/api';
+
+// Componente para números animados
+const AnimatedNumber = ({ value, isSearchActive }) => {
+  return (
+    <p className={`text-2xl font-bold transition-all duration-300 ${
+      isSearchActive ? 'text-lime-600 scale-105' : 'text-gray-900'
+    }`}>
+      {value}
+    </p>
+  );
+};
 
 export default function Clientes() {
   const [clientes, setClientes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
   const [pagination, setPagination] = useState({
     page: 1,
-    limit: 20,
+    limit: 10,
     total: 0,
     pages: 0
   });
@@ -20,14 +33,14 @@ export default function Clientes() {
     personas: 0
   });
 
-  // Fetch clients from database
+  // Fetch clients from database with server-side pagination
   const fetchClients = async (page = 1, search = '') => {
     try {
       setLoading(true);
       const params = {
         page,
-        limit: 20,
-        search
+        limit: 10,
+        search: search.trim()
       };
       
       const response = await clientService.getClients(params);
@@ -36,9 +49,9 @@ export default function Clientes() {
         setClientes(response.data.data);
         setPagination(response.data.pagination || {
           page: 1,
-          limit: 20,
-          total: response.data.data.length,
-          pages: 1
+          limit: 10,
+          total: 0,
+          pages: 0
         });
         setStats(response.data.stats || {
           total: 0,
@@ -50,7 +63,7 @@ export default function Clientes() {
         setClientes([]);
         setPagination({
           page: 1,
-          limit: 20,
+          limit: 10,
           total: 0,
           pages: 0
         });
@@ -66,6 +79,7 @@ export default function Clientes() {
       setClientes([]);
     } finally {
       setLoading(false);
+      setIsSearching(false);
     }
   };
 
@@ -75,7 +89,14 @@ export default function Clientes() {
 
   const handleSearch = (e) => {
     e.preventDefault();
-    fetchClients(1, searchTerm);
+    setIsSearching(true);
+    fetchClients(1, searchTerm); // Reset to page 1 when searching
+  };
+
+  const handleClearSearch = () => {
+    setSearchTerm('');
+    setIsSearching(false);
+    fetchClients(1, ''); // Reset to page 1 and clear search
   };
 
   const handlePageChange = (newPage) => {
@@ -87,6 +108,7 @@ export default function Clientes() {
       try {
         await clientService.deleteClient(id);
         alert('Cliente eliminado exitosamente');
+        // Refresh current page
         fetchClients(pagination.page, searchTerm);
       } catch (error) {
         console.error('Error deleting client:', error);
@@ -96,36 +118,49 @@ export default function Clientes() {
   };
 
   const getEstadoBadge = (estado) => {
-    if (estado === 1) return 'badge-success';
-    if (estado === 0) return 'badge-error';
-    return 'badge-info';
+    if (estado === 1) {
+      return <span className="badge badge-success">Activo</span>;
+    } else {
+      return <span className="badge badge-error">Inactivo</span>;
+    }
   };
 
-  // Stats now come from the server, no need to calculate locally
+  const formatDate = (dateString) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('es-ES', {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit'
+    });
+  };
 
   return (
-    <div className="animate-fade-in">
-      <Breadcrumb />
-      
-      {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Gestión de Clientes
-          </h1>
-          <p className="text-gray-600">
-            Administra y visualiza todos los clientes del sistema
-          </p>
-        </div>
-        <div className="mt-4 sm:mt-0 flex space-x-3">
-          <button className="btn btn-outline btn-sm">
-            <FiDownload className="h-4 w-4 mr-2" />
-            Exportar
-          </button>
-          <button className="btn btn-primary">
-            <FiPlus className="h-4 w-4 mr-2" />
-            Nuevo Cliente
-          </button>
+    <div className="max-w-full overflow-x-hidden">
+      <div className="mb-8">
+        <Breadcrumb 
+          items={[
+            { label: 'Inicio', href: '/' },
+            { label: 'Clientes', href: '/clientes' }
+          ]} 
+        />
+        
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mt-4">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Clientes</h1>
+            <p className="text-gray-600 mt-1">Gestiona todos los clientes de tu sistema</p>
+          </div>
+          
+                   <div className="mt-4 sm:mt-0 flex space-x-3">
+           <button className="btn btn-outline btn-sm">
+             <FiDownload className="h-4 w-4 mr-2" />
+             Exportar
+           </button>
+           <button className="btn btn-primary">
+             <FiPlus className="h-4 w-4 mr-2" />
+             Nuevo Cliente
+           </button>
+         </div>
         </div>
       </div>
 
@@ -140,8 +175,15 @@ export default function Clientes() {
                 </div>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Total Clientes</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                <p className="text-sm font-medium text-gray-600">
+                  Total Clientes
+                  {searchTerm && (
+                    <span className="ml-1 text-xs text-lime-600 font-normal">
+                      (filtrado)
+                    </span>
+                  )}
+                </p>
+                <AnimatedNumber value={stats.total} isSearchActive={!!searchTerm} />
               </div>
             </div>
           </div>
@@ -156,8 +198,15 @@ export default function Clientes() {
                 </div>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Activos</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.activos}</p>
+                <p className="text-sm font-medium text-gray-600">
+                  Activos
+                  {searchTerm && (
+                    <span className="ml-1 text-xs text-lime-600 font-normal">
+                      (filtrado)
+                    </span>
+                  )}
+                </p>
+                <AnimatedNumber value={stats.activos} isSearchActive={!!searchTerm} />
               </div>
             </div>
           </div>
@@ -172,8 +221,15 @@ export default function Clientes() {
                 </div>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Empresas</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.empresas}</p>
+                <p className="text-sm font-medium text-gray-600">
+                  Empresas
+                  {searchTerm && (
+                    <span className="ml-1 text-xs text-lime-600 font-normal">
+                      (filtrado)
+                    </span>
+                  )}
+                </p>
+                <AnimatedNumber value={stats.empresas} isSearchActive={!!searchTerm} />
               </div>
             </div>
           </div>
@@ -188,8 +244,15 @@ export default function Clientes() {
                 </div>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Personas</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.personas}</p>
+                <p className="text-sm font-medium text-gray-600">
+                  Personas
+                  {searchTerm && (
+                    <span className="ml-1 text-xs text-lime-600 font-normal">
+                      (filtrado)
+                    </span>
+                  )}
+                </p>
+                <AnimatedNumber value={stats.personas} isSearchActive={!!searchTerm} />
               </div>
             </div>
           </div>
@@ -205,44 +268,69 @@ export default function Clientes() {
                 <FiSearch className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
                 <input
                   type="text"
-                  placeholder="Buscar clientes por nombre, email o teléfono..."
+                  placeholder="Buscar clientes por nombre, email, teléfono, ciudad..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="input-modern pl-12"
                 />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    <FiX className="h-5 w-5" />
+                  </button>
+                )}
               </div>
-            </div>
-            <div className="flex space-x-3">
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-              >
-                <FiFilter className="h-4 w-4 mr-2" />
-                Filtros
-              </button>
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm"
-              >
-                Buscar
-              </button>
-            </div>
+              
+              {/* Search result indicator */}
+              {searchTerm && (
+                <div className="mt-2 text-sm text-gray-600">
+                  {isSearching ? (
+                    <span className="flex items-center">
+                      <div className="animate-spin rounded-full h-3 w-3 border-b border-lime-500 mr-2"></div>
+                      Buscando...
+                    </span>
+                  ) : (
+                    <span>
+                      {pagination.total} resultado{pagination.total !== 1 ? 's' : ''} encontrado{pagination.total !== 1 ? 's' : ''}
+                      {searchTerm && ` para "${searchTerm}"`}
+                      <span className="ml-2 text-xs text-lime-600">
+                        ✨ Búsqueda inteligente: ignora mayúsculas y acentos
+                      </span>
+                    </span>
+                  )}
+                </div>
+              )}
+                       </div>
+             <div className="flex space-x-3">
+               <button
+                 type="button"
+                 className="btn btn-outline btn-sm"
+               >
+                 <FiFilter className="h-4 w-4 mr-2" />
+                 Filtros
+               </button>
+               <button
+                 type="submit"
+                 className="btn btn-primary btn-sm"
+                 disabled={isSearching}
+               >
+                 <FiSearch className="h-4 w-4 mr-2" />
+                 Buscar
+               </button>
+             </div>
           </form>
         </div>
       </div>
 
-      {/* Clients Table */}
+      {/* Table */}
       <div className="card-modern">
-        <div className="card-header-modern">
-          <h3 className="text-lg font-semibold text-gray-900">
-            Lista de Clientes
-          </h3>
-        </div>
-        
-        <div className="overflow-x-auto">
+        <div className="w-full">
           {loading ? (
-            <div className="flex justify-center items-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-400"></div>
+            <div className="flex items-center justify-center py-12">
+              <div className="animate-spin rounded-full h-8 w-8 border-b border-lime-500"></div>
               <span className="ml-3 text-gray-600">Cargando clientes...</span>
             </div>
           ) : clientes.length === 0 ? (
@@ -250,95 +338,82 @@ export default function Clientes() {
               <FiUsers className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-2 text-sm font-medium text-gray-900">No hay clientes</h3>
               <p className="mt-1 text-sm text-gray-500">
-                Comienza creando un nuevo cliente.
+                {searchTerm ? 'No se encontraron clientes con esos criterios' : 'Comienza agregando tu primer cliente'}
               </p>
-              <div className="mt-6">
-                <button className="btn btn-primary">
-                  <FiPlus className="h-4 w-4 mr-2" />
-                  Nuevo Cliente
-                </button>
-              </div>
             </div>
           ) : (
-            <table className="table-modern">
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Correo</th>
-                  <th>Ciudad</th>
-                  <th>Naturaleza</th>
-                  <th>Teléfono</th>
-                  <th>Estado</th>
-                  <th>Fecha Creación</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
+            <table className="table-modern w-full" style={{tableLayout: 'fixed', minWidth: '100%'}}>
+                             <thead>
+                 <tr>
+                   <th style={{width: '14%'}}>Cliente</th>
+                   <th style={{width: '18%'}}>Correo</th>
+                   <th style={{width: '10%'}}>Ciudad</th>
+                   <th style={{width: '8%'}}>Naturaleza</th>
+                   <th style={{width: '10%'}}>Teléfono</th>
+                   <th style={{width: '7%'}}>Estado</th>
+                   <th style={{width: '7%'}}>Fecha</th>
+                   <th style={{width: '26%'}}>Acciones</th>
+                 </tr>
+               </thead>
               <tbody>
                 {clientes.filter(c => c && c.id).map((cliente) => (
                   <tr key={cliente.id}>
-                    <td>
-                      <div className="flex items-center">
-                        <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-blue-500 rounded-lg flex items-center justify-center">
-                          <span className="text-white font-semibold text-sm">
-                            {cliente.nombre?.charAt(0).toUpperCase()}
-                          </span>
+                    <td style={{width: '14%'}}>
+                      <div className="flex items-start">
+                        <div className="w-7 h-7 min-w-[1.75rem] bg-gray-200 rounded-full flex items-center justify-center text-xs font-medium text-gray-700 mt-0.5">
+                          {cliente.nombre ? cliente.nombre.charAt(0).toUpperCase() : 'N'}
                         </div>
-                        <div className="ml-3">
-                          <div className="text-sm font-medium text-gray-900">
-                            {cliente.nombre}
+                        <div className="ml-3 min-w-0 flex-1">
+                          <div className="text-sm font-medium text-gray-900 client-name-cell">
+                            {cliente.nombre || 'Sin nombre'}
                           </div>
-                          <div className="text-sm text-gray-500">
+                          <div className="text-xs text-gray-500 truncate">
                             ID: {cliente.id}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td>
-                      <div className="text-sm text-gray-900">{cliente.email || '-'}</div>
+                    <td style={{width: '18%'}}>
+                      <div className="text-sm text-gray-900 email-cell">
+                        {cliente.email || 'No especificado'}
+                      </div>
                     </td>
-                    <td>
-                      <div className="text-sm text-gray-900">{cliente.ciudad_nombre || '-'}</div>
+                    <td style={{width: '10%'}}>
+                      <div className="text-sm text-gray-900 truncate">
+                        {cliente.ciudad_nombre || 'No especificado'}
+                      </div>
                     </td>
-                    <td>
-                      <div className="text-sm text-gray-900">{cliente.naturaleza || '-'}</div>
+                    <td style={{width: '8%'}}>
+                      <div className="text-sm text-gray-900 truncate">
+                        {cliente.naturaleza || 'No especificado'}
+                      </div>
                     </td>
-                    <td>
-                      <div className="text-sm text-gray-900">{cliente.telefono_principal || '-'}</div>
+                    <td style={{width: '10%'}}>
+                      <div className="text-sm text-gray-900 truncate">
+                        {cliente.telefono_principal || 'No especificado'}
+                      </div>
                     </td>
-                    <td>
-                      <span className={`badge-modern ${getEstadoBadge(cliente.estado)}`}>
-                        {cliente.estado === 1 ? 'Activo' : cliente.estado === 0 ? 'Inactivo' : 'No especificado'}
-                      </span>
+                    <td style={{width: '7%'}}>
+                      {getEstadoBadge(cliente.estado)}
                     </td>
-                    <td className="text-sm text-gray-500">
-                      {cliente.created_at ? new Date(cliente.created_at).toLocaleDateString() : '-'}
+                    <td style={{width: '7%'}}>
+                      <div className="text-xs text-gray-500">
+                        {formatDate(cliente.created_at)}
+                      </div>
                     </td>
-                    <td>
-                      <div className="flex items-center space-x-2">
-                        <button
-                          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200"
-                          title="Ver cliente"
-                        >
-                          <FiEye className="h-4 w-4" />
+                    <td style={{width: '26%'}}>
+                      <div className="flex items-center justify-start space-x-2">
+                        <button className="px-2 py-1 text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 rounded-md transition-all duration-200 flex items-center space-x-1" title="Ver">
+                          <FiEye className="h-3 w-3" />
+                          <span>Ver</span>
                         </button>
-                        <button
-                          className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-all duration-200"
-                          title="Editar cliente"
-                        >
-                          <FiEdit className="h-4 w-4" />
+                        <button className="px-2 py-1 text-xs bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200 flex items-center space-x-1" title="Editar">
+                          <FiEdit className="h-3 w-3" />
+                          <span>Editar</span>
                         </button>
-                        <button
-                          onClick={() => handleDelete(cliente.id)}
-                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200"
-                          title="Eliminar cliente"
-                        >
-                          <FiTrash2 className="h-4 w-4" />
-                        </button>
-                        <button
-                          className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-lg transition-all duration-200"
-                          title="Más opciones"
-                        >
-                          <FiMoreVertical className="h-4 w-4" />
+                        <button onClick={() => handleDelete(cliente.id)} className="px-2 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md transition-all duration-200 flex items-center space-x-1" title="Eliminar">
+                          <FiTrash2 className="h-3 w-3" />
+                          <span>Eliminar</span>
                         </button>
                       </div>
                     </td>
@@ -350,33 +425,15 @@ export default function Clientes() {
         </div>
 
         {/* Pagination */}
-        {pagination.pages > 1 && (
-          <div className="card-footer-modern">
-            <div className="flex items-center justify-between">
-              <div className="text-sm text-gray-700">
-                Mostrando {((pagination.page - 1) * pagination.limit) + 1} a {Math.min(pagination.page * pagination.limit, pagination.total)} de {pagination.total} resultados
-              </div>
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => handlePageChange(pagination.page - 1)}
-                  disabled={pagination.page === 1}
-                  className="btn btn-outline btn-sm disabled:opacity-50"
-                >
-                  Anterior
-                </button>
-                <span className="px-3 py-1 text-sm text-gray-700">
-                  Página {pagination.page} de {pagination.pages}
-                </span>
-                <button
-                  onClick={() => handlePageChange(pagination.page + 1)}
-                  disabled={pagination.page === pagination.pages}
-                  className="btn btn-outline btn-sm disabled:opacity-50"
-                >
-                  Siguiente
-                </button>
-              </div>
-            </div>
-          </div>
+        {!loading && clientes.length > 0 && (
+          <Pagination
+            currentPage={pagination.page}
+            totalPages={pagination.pages}
+            totalItems={pagination.total}
+            itemsPerPage={pagination.limit}
+            onPageChange={handlePageChange}
+            loading={isSearching}
+          />
         )}
       </div>
     </div>

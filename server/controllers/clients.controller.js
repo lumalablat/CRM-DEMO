@@ -2,51 +2,81 @@ import { query } from '../config/db.js';
 
 export async function getClients(req, res) {
   try {
-    const { page = 1, limit = 20, search = '', dateFrom = '', dateTo = '' } = req.query;
+    const { page = 1, limit = 10, search = '', dateFrom = '', dateTo = '' } = req.query;
     
     // Ensure proper integer conversion
     const pageNum = Math.max(1, parseInt(page) || 1);
-    const limitNum = Math.max(1, Math.min(100, parseInt(limit) || 20));
+    const limitNum = Math.max(1, Math.min(100, parseInt(limit) || 10));
     const offsetNum = (pageNum - 1) * limitNum;
     
-    // Fix the WHERE clause for AWS RDS structure - deleted_at is VARCHAR, check for empty or NULL
-    let whereClause = 'WHERE (deleted_at IS NULL OR deleted_at = "" OR deleted_at = "NULL")';
+    // Base WHERE clause for both queries
+    let baseWhereClause = 'WHERE (clients.deleted_at IS NULL OR clients.deleted_at = "" OR clients.deleted_at = "NULL")';
     const params = [];
+    const searchParams = [];
     
+    // 🔧 BUG FIX #1: BÚSQUEDA GLOBAL EN TODOS LOS CAMPOS (Case-insensitive + sin acentos)
     if (search && search.trim()) {
-      whereClause += ' AND (nombre LIKE ? OR documento LIKE ? OR email LIKE ?)';
-      params.push(`%${search.trim()}%`, `%${search.trim()}%`, `%${search.trim()}%`);
+      const searchTerm = search.trim().toLowerCase();
+      // Búsqueda en TODOS los campos: nombre, documento, email, teléfono, ciudad, naturaleza, estado
+      baseWhereClause += ` AND (
+        LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(clients.nombre, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ? OR 
+        LOWER(clients.documento) LIKE ? OR 
+        LOWER(clients.email) LIKE ? OR 
+        LOWER(clients.telefono_principal) LIKE ? OR 
+        LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c2.name, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ? OR 
+        LOWER(clients.naturaleza) LIKE ? OR 
+        LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(clients.direccion, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ? OR
+        (clients.estado = 1 AND 'activo' LIKE ?) OR 
+        (clients.estado = 0 AND 'inactivo' LIKE ?)
+      )`;
+      
+      // Normalizar término de búsqueda (quitar acentos)
+      const normalizedSearchTerm = searchTerm
+        .replace(/á/g, 'a').replace(/é/g, 'e').replace(/í/g, 'i')
+        .replace(/ó/g, 'o').replace(/ú/g, 'u').replace(/ñ/g, 'n');
+      
+      // Agregar parámetros para la búsqueda (9 campos)
+      for (let i = 0; i < 9; i++) {
+        searchParams.push(`%${normalizedSearchTerm}%`);
+      }
+      params.push(...searchParams);
     }
     
     if (dateFrom && dateTo) {
-      whereClause += ' AND created_at BETWEEN ? AND ?';
+      baseWhereClause += ' AND clients.created_at BETWEEN ? AND ?';
       params.push(dateFrom, dateTo);
     }
     
-    // First get the count
-    const countSql = `SELECT COUNT(*) as total FROM clients ${whereClause}`;
+    // 🔧 BUG FIX #2: COUNT CON JOIN PARA RESULTADOS CORRECTOS
+    const countSql = `
+      SELECT COUNT(*) as total 
+      FROM clients 
+      INNER JOIN cities c2 ON c2.id = clients.ciudad
+      ${baseWhereClause}
+    `;
     const [countResult] = await query(countSql, params);
     
-    // Get statistics for all clients (not filtered by search or date)
+    // 🔧 BUG FIX #3: ESTADÍSTICAS DINÁMICAS BASADAS EN BÚSQUEDA
     const statsSql = `
       SELECT 
         COUNT(*) as total,
-        COUNT(CASE WHEN estado = 1 THEN 1 END) as activos,
-        COUNT(CASE WHEN naturaleza = 'Juridica' AND estado = 1 THEN 1 END) as empresas,
-        COUNT(CASE WHEN naturaleza = 'Natural' AND estado = 1 THEN 1 END) as personas
+        COUNT(CASE WHEN clients.estado = 1 THEN 1 END) as activos,
+        COUNT(CASE WHEN clients.naturaleza = 'Juridica' AND clients.estado = 1 THEN 1 END) as empresas,
+        COUNT(CASE WHEN clients.naturaleza = 'Natural' AND clients.estado = 1 THEN 1 END) as personas
       FROM clients 
-      WHERE (deleted_at IS NULL OR deleted_at = "" OR deleted_at = "NULL")
+      INNER JOIN cities c2 ON c2.id = clients.ciudad
+      ${baseWhereClause}
     `;
-    const [statsResult] = await query(statsSql, []);
+    const [statsResult] = await query(statsSql, params);
     
-    // Then get the data with hardcoded LIMIT and OFFSET - FIXED: INNER JOIN with cities table
+    // Obtener los datos con paginación
     const dataSql = `
       SELECT 
         clients.*,
         c2.name as ciudad_nombre
       FROM clients 
       INNER JOIN cities c2 ON c2.id = clients.ciudad
-      ${whereClause} 
+      ${baseWhereClause} 
       ORDER BY clients.created_at DESC 
       LIMIT ${limitNum} OFFSET ${offsetNum}
     `;

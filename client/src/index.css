@@ -79,6 +79,8 @@
 html {
   font-size: 16px;
   line-height: 1.5;
+  overflow-x: hidden;
+  max-width: 100vw;
 }
 
 body {
@@ -88,6 +90,8 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  max-width: 100vw;
 }
 
 /* ============================================
@@ -342,6 +346,9 @@ body {
     margin-left: var(--sidebar-width);
     min-height: 100vh;
     background-color: var(--color-background);
+    width: calc(100vw - var(--sidebar-width));
+    max-width: calc(100vw - var(--sidebar-width));
+    overflow-x: hidden;
   }
 
   .main-header {
@@ -351,10 +358,15 @@ body {
     position: sticky;
     top: 0;
     z-index: 30;
+    width: 100%;
+    max-width: 100%;
   }
 
   .main-body {
     padding: var(--spacing-xl);
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
   }
 }
 
@@ -496,5 +508,101 @@ body {
 
   .transition-modern { 
     transition: all var(--transition-base);
+  }
+
+  /* Pagination Styles */
+  .pagination-container {
+    @apply flex flex-col sm:flex-row justify-between items-start sm:items-center;
+    @apply mt-6 pt-6 border-t border-gray-200;
+    @apply space-y-3 sm:space-y-0;
+    @apply mb-8; /* Agregar margen inferior al contenedor principal */
+  }
+
+  .pagination-info {
+    @apply text-sm text-gray-600;
+    @apply order-2 sm:order-1;
+    @apply mb-4; /* Agregar margen inferior al texto */
+    @apply ml-4; /* Agregar margen izquierdo al texto */
+  }
+
+  .pagination-controls {
+    @apply flex items-center space-x-2;
+    @apply order-1 sm:order-2;
+    @apply mb-4; /* Agregar margen inferior a los controles */
+    @apply mr-4; /* Agregar margen derecho a los controles */
+  }
+
+  .pagination-button {
+    @apply flex items-center justify-center;
+    @apply w-9 h-9 px-2 py-2;
+    @apply border border-gray-300 rounded-lg;
+    @apply bg-white text-gray-700;
+    @apply hover:bg-gray-50 hover:border-gray-400;
+    @apply focus:outline-none focus:ring-2 focus:ring-lime-500 focus:ring-offset-1;
+    @apply transition-all duration-200 ease-in-out;
+    @apply disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply disabled:hover:bg-white disabled:hover:border-gray-300;
+  }
+
+  .pagination-number {
+    @apply flex items-center justify-center;
+    @apply w-9 h-9 px-3 py-2;
+    @apply border border-gray-300 rounded-lg;
+    @apply bg-white text-gray-700 text-sm font-medium;
+    @apply hover:bg-gray-50 hover:border-gray-400;
+    @apply focus:outline-none focus:ring-2 focus:ring-lime-500 focus:ring-offset-1;
+    @apply transition-all duration-200 ease-in-out;
+    @apply disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .pagination-number.active {
+    @apply bg-gray-900 text-white border-gray-900;
+    @apply hover:bg-gray-800 hover:border-gray-800;
+    @apply scale-105 shadow-sm;
+  }
+
+  /* Responsive pagination */
+  @media (max-width: 640px) {
+    .pagination-container {
+      @apply space-y-4; /* Aumentar espaciado en móvil */
+      @apply mb-6; /* Reducir margen inferior en móvil */
+    }
+    
+    .pagination-controls {
+      @apply justify-center w-full;
+      @apply mb-3; /* Reducir margen inferior en móvil */
+      @apply mr-0; /* Quitar margen derecho en móvil */
+    }
+    
+    .pagination-info {
+      @apply text-center;
+      @apply mb-3; /* Reducir margen inferior en móvil */
+      @apply ml-0; /* Quitar margen izquierdo en móvil */
+    }
+  }
+
+  /* Table cell improvements for better text wrapping */
+  .table-modern tbody td {
+    vertical-align: top;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .table-modern tbody tr {
+    min-height: 60px;
+  }
+
+  /* Client column specific styles */
+  .client-name-cell {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    line-height: 1.3;
+  }
+
+  /* Email column specific styles */
+  .email-cell {
+    word-break: break-all;
+    overflow-wrap: anywhere;
   }
 }
