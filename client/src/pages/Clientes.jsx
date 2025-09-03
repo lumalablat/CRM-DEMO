@@ -13,6 +13,12 @@ export default function Clientes() {
     total: 0,
     pages: 0
   });
+  const [stats, setStats] = useState({
+    total: 0,
+    activos: 0,
+    empresas: 0,
+    personas: 0
+  });
 
   // Fetch clients from database
   const fetchClients = async (page = 1, search = '') => {
@@ -25,17 +31,20 @@ export default function Clientes() {
       };
       
       const response = await clientService.getClients(params);
-      console.log('API Response:', response.data);
       
       if (response.data && response.data.data) {
-        console.log('Clientes recibidos:', response.data.data);
-        console.log('Primer cliente:', response.data.data[0]);
         setClientes(response.data.data);
         setPagination(response.data.pagination || {
           page: 1,
           limit: 20,
           total: response.data.data.length,
           pages: 1
+        });
+        setStats(response.data.stats || {
+          total: 0,
+          activos: 0,
+          empresas: 0,
+          personas: 0
         });
       } else {
         setClientes([]);
@@ -44,6 +53,12 @@ export default function Clientes() {
           limit: 20,
           total: 0,
           pages: 0
+        });
+        setStats({
+          total: 0,
+          activos: 0,
+          empresas: 0,
+          personas: 0
         });
       }
     } catch (error) {
@@ -81,32 +96,12 @@ export default function Clientes() {
   };
 
   const getEstadoBadge = (estado) => {
-    if (!estado) return 'badge-info';
-    const badges = {
-      'activo': 'badge-success',
-      'inactivo': 'badge-error',
-      'pendiente': 'badge-warning'
-    };
-    return badges[String(estado).toLowerCase()] || 'badge-info';
+    if (estado === 1) return 'badge-success';
+    if (estado === 0) return 'badge-error';
+    return 'badge-info';
   };
 
-  const getTipoClienteBadge = (tipo) => {
-    if (!tipo) return 'badge-info';
-    const badges = {
-      'empresa': 'badge-info',
-      'persona': 'badge-success',
-      'gobierno': 'badge-warning'
-    };
-    return badges[String(tipo).toLowerCase()] || 'badge-info';
-  };
-
-  // Calculate stats with safe data handling
-  const stats = {
-    total: pagination.total || 0,
-    activos: clientes.filter(c => c && c.estado && String(c.estado).toLowerCase() === 'activo').length,
-    empresas: clientes.filter(c => c && c.tipo_cliente && String(c.tipo_cliente).toLowerCase() === 'empresa').length,
-    personas: clientes.filter(c => c && c.tipo_cliente && String(c.tipo_cliente).toLowerCase() === 'persona').length
-  };
+  // Stats now come from the server, no need to calculate locally
 
   return (
     <div className="animate-fade-in">
@@ -270,7 +265,6 @@ export default function Clientes() {
                 <tr>
                   <th>Cliente</th>
                   <th>Contacto</th>
-                  <th>Tipo</th>
                   <th>Estado</th>
                   <th>Fecha Creación</th>
                   <th>Acciones</th>
@@ -301,17 +295,12 @@ export default function Clientes() {
                       <div className="text-sm text-gray-500">{cliente.telefono}</div>
                     </td>
                     <td>
-                      <span className={`badge-modern ${getTipoClienteBadge(cliente.tipo_cliente)}`}>
-                        {cliente.tipo_cliente || 'No especificado'}
-                      </span>
-                    </td>
-                    <td>
                       <span className={`badge-modern ${getEstadoBadge(cliente.estado)}`}>
-                        {cliente.estado || 'No especificado'}
+                        {cliente.estado === 1 ? 'Activo' : cliente.estado === 0 ? 'Inactivo' : 'No especificado'}
                       </span>
                     </td>
                     <td className="text-sm text-gray-500">
-                      {cliente.fecha_creacion ? new Date(cliente.fecha_creacion).toLocaleDateString() : '-'}
+                      {cliente.created_at ? new Date(cliente.created_at).toLocaleDateString() : '-'}
                     </td>
                     <td>
                       <div className="flex items-center space-x-2">

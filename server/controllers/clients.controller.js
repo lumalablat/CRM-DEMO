@@ -27,6 +27,18 @@ export async function getClients(req, res) {
     const countSql = `SELECT COUNT(*) as total FROM clients ${whereClause}`;
     const [countResult] = await query(countSql, params);
     
+    // Get statistics for all clients (not filtered by search or date)
+    const statsSql = `
+      SELECT 
+        COUNT(*) as total,
+        COUNT(CASE WHEN estado = 1 THEN 1 END) as activos,
+        COUNT(CASE WHEN naturaleza = 'Juridica' AND estado = 1 THEN 1 END) as empresas,
+        COUNT(CASE WHEN naturaleza = 'Natural' AND estado = 1 THEN 1 END) as personas
+      FROM clients 
+      WHERE (deleted_at IS NULL OR deleted_at = "" OR deleted_at = "NULL")
+    `;
+    const [statsResult] = await query(statsSql, []);
+    
     // Then get the data with hardcoded LIMIT and OFFSET
     const dataSql = `
       SELECT * FROM clients 
@@ -44,6 +56,12 @@ export async function getClients(req, res) {
         limit: limitNum,
         total: countResult.total,
         pages: Math.ceil(countResult.total / limitNum)
+      },
+      stats: {
+        total: statsResult.total || 0,
+        activos: statsResult.activos || 0,
+        empresas: statsResult.empresas || 0,
+        personas: statsResult.personas || 0
       }
     });
   } catch (error) {
