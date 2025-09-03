@@ -264,7 +264,10 @@ export default function Clientes() {
               <thead>
                 <tr>
                   <th>Cliente</th>
-                  <th>Contacto</th>
+                  <th>Correo</th>
+                  <th>Ciudad</th>
+                  <th>Naturaleza</th>
+                  <th>Teléfono</th>
                   <th>Estado</th>
                   <th>Fecha Creación</th>
                   <th>Acciones</th>
@@ -291,8 +294,16 @@ export default function Clientes() {
                       </div>
                     </td>
                     <td>
-                      <div className="text-sm text-gray-900">{cliente.email}</div>
-                      <div className="text-sm text-gray-500">{cliente.telefono}</div>
+                      <div className="text-sm text-gray-900">{cliente.email || '-'}</div>
+                    </td>
+                    <td>
+                      <div className="text-sm text-gray-900">{cliente.ciudad_nombre || '-'}</div>
+                    </td>
+                    <td>
+                      <div className="text-sm text-gray-900">{cliente.naturaleza || '-'}</div>
+                    </td>
+                    <td>
+                      <div className="text-sm text-gray-900">{cliente.telefono_principal || '-'}</div>
                     </td>
                     <td>
                       <span className={`badge-modern ${getEstadoBadge(cliente.estado)}`}>
