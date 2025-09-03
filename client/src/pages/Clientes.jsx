@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import Breadcrumb from '../components/Breadcrumb';
-import { FiPlus, FiSearch, FiEdit, FiTrash2, FiEye, FiFilter, FiUsers } from 'react-icons/fi';
+import { FiPlus, FiSearch, FiEdit, FiTrash2, FiEye, FiFilter, FiUsers, FiDownload, FiMoreVertical } from 'react-icons/fi';
 import { clientService } from '../services/api';
-import toast from 'react-hot-toast';
 
 export default function Clientes() {
   const [clientes, setClientes] = useState([]);
@@ -26,23 +25,19 @@ export default function Clientes() {
       };
       
       const response = await clientService.getClients(params);
-      console.log('API Response:', response.data); // Debug log
+      console.log('API Response:', response.data);
       
-      // Check if response has the expected structure
       if (response.data && response.data.data) {
+        console.log('Clientes recibidos:', response.data.data);
+        console.log('Primer cliente:', response.data.data[0]);
         setClientes(response.data.data);
-        setPagination(response.data.pagination);
-      } else if (Array.isArray(response.data)) {
-        // Fallback if response is directly an array
-        setClientes(response.data);
-        setPagination({
+        setPagination(response.data.pagination || {
           page: 1,
           limit: 20,
-          total: response.data.length,
+          total: response.data.data.length,
           pages: 1
         });
       } else {
-        console.error('Unexpected API response structure:', response.data);
         setClientes([]);
         setPagination({
           page: 1,
@@ -53,14 +48,7 @@ export default function Clientes() {
       }
     } catch (error) {
       console.error('Error fetching clients:', error);
-      toast.error('Error al cargar los clientes');
       setClientes([]);
-      setPagination({
-        page: 1,
-        limit: 20,
-        total: 0,
-        pages: 0
-      });
     } finally {
       setLoading(false);
     }
@@ -70,229 +58,327 @@ export default function Clientes() {
     fetchClients();
   }, []);
 
-  // Handle search with debounce
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      fetchClients(1, searchTerm);
-    }, 500);
+  const handleSearch = (e) => {
+    e.preventDefault();
+    fetchClients(1, searchTerm);
+  };
 
-    return () => clearTimeout(timeoutId);
-  }, [searchTerm]);
+  const handlePageChange = (newPage) => {
+    fetchClients(newPage, searchTerm);
+  };
 
-  const handleDeleteClient = async (id) => {
+  const handleDelete = async (id) => {
     if (window.confirm('¿Estás seguro de que quieres eliminar este cliente?')) {
       try {
         await clientService.deleteClient(id);
-        toast.success('Cliente eliminado exitosamente');
+        alert('Cliente eliminado exitosamente');
         fetchClients(pagination.page, searchTerm);
       } catch (error) {
         console.error('Error deleting client:', error);
-        toast.error('Error al eliminar el cliente');
+        alert('Error al eliminar el cliente');
       }
     }
   };
 
   const getEstadoBadge = (estado) => {
-    if (estado === 1) return 'bg-green-100 text-green-800';
-    if (estado === 0) return 'bg-red-100 text-red-800';
-    return 'bg-gray-100 text-gray-800';
-  };
-
-  const getEstadoText = (estado) => {
-    if (estado === 1) return 'Activo';
-    if (estado === 0) return 'Inactivo';
-    return 'Desconocido';
+    if (!estado) return 'badge-info';
+    const badges = {
+      'activo': 'badge-success',
+      'inactivo': 'badge-error',
+      'pendiente': 'badge-warning'
+    };
+    return badges[String(estado).toLowerCase()] || 'badge-info';
   };
 
   const getTipoClienteBadge = (tipo) => {
+    if (!tipo) return 'badge-info';
     const badges = {
-      101: 'bg-blue-100 text-blue-800',
-      102: 'bg-purple-100 text-purple-800',
-      103: 'bg-yellow-100 text-yellow-800'
+      'empresa': 'badge-info',
+      'persona': 'badge-success',
+      'gobierno': 'badge-warning'
     };
-    return badges[tipo] || 'bg-gray-100 text-gray-800';
+    return badges[String(tipo).toLowerCase()] || 'badge-info';
   };
 
-  const getTipoClienteText = (tipo) => {
-    const tipos = {
-      101: 'Cliente',
-      102: 'Proveedor',
-      103: 'VIP'
-    };
-    return tipos[tipo] || 'Cliente';
+  // Calculate stats with safe data handling
+  const stats = {
+    total: pagination.total || 0,
+    activos: clientes.filter(c => c && c.estado && String(c.estado).toLowerCase() === 'activo').length,
+    empresas: clientes.filter(c => c && c.tipo_cliente && String(c.tipo_cliente).toLowerCase() === 'empresa').length,
+    personas: clientes.filter(c => c && c.tipo_cliente && String(c.tipo_cliente).toLowerCase() === 'persona').length
   };
-
-  if (loading) {
-    return (
-      <div className="fade-in">
-        <Breadcrumb />
-        <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#CCDD26]"></div>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="fade-in space-y-6">
+    <div className="animate-fade-in">
       <Breadcrumb />
       
-      {/* Page Header */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="flex items-center space-x-4">
-            <div className="w-12 h-12 bg-[#CCDD26]/20 rounded-xl flex items-center justify-center">
-              <FiUsers className="text-[#00312D]" size={24} />
-            </div>
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-[#00312D] mb-1">Gestión de Clientes</h1>
-              <p className="text-gray-600 text-sm lg:text-base">
-                {pagination.total} clientes registrados en el sistema
-              </p>
-            </div>
-          </div>
-          <button className="bg-[#CCDD26] hover:bg-[#B8C722] text-[#00312D] px-6 py-3 rounded-xl font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg transform hover:scale-105">
-            <FiPlus size={18} />
-            <span>Nuevo Cliente</span>
+      {/* Header Section */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            Gestión de Clientes
+          </h1>
+          <p className="text-gray-600">
+            Administra y visualiza todos los clientes del sistema
+          </p>
+        </div>
+        <div className="mt-4 sm:mt-0 flex space-x-3">
+          <button className="btn btn-outline btn-sm">
+            <FiDownload className="h-4 w-4 mr-2" />
+            Exportar
+          </button>
+          <button className="btn btn-primary">
+            <FiPlus className="h-4 w-4 mr-2" />
+            Nuevo Cliente
           </button>
         </div>
       </div>
 
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="card-modern">
+          <div className="card-body-modern">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <FiUsers className="h-6 w-6 text-blue-600" />
+                </div>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">Total Clientes</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="card-modern">
+          <div className="card-body-modern">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                  <FiUsers className="h-6 w-6 text-green-600" />
+                </div>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">Activos</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.activos}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="card-modern">
+          <div className="card-body-modern">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                  <FiUsers className="h-6 w-6 text-purple-600" />
+                </div>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">Empresas</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.empresas}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="card-modern">
+          <div className="card-body-modern">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                  <FiUsers className="h-6 w-6 text-orange-600" />
+                </div>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">Personas</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.personas}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Search and Filters */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <div className="flex flex-col lg:flex-row gap-4 items-center justify-between">
-          <div className="relative flex-1 max-w-md w-full">
-            <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-            <input
-              type="text"
-              placeholder="Buscar por nombre, documento o email..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#CCDD26] focus:border-[#CCDD26] transition-all duration-200 text-sm"
-            />
-          </div>
-          <div className="flex items-center space-x-3">
-            <div className="text-sm text-gray-600">
-              <span className="font-medium">{pagination.total}</span> clientes encontrados
+      <div className="card-modern mb-6">
+        <div className="card-body-modern">
+          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
+            <div className="flex-1">
+              <div className="relative">
+                <FiSearch className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                <input
+                  type="text"
+                  placeholder="Buscar clientes por nombre, email o teléfono..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="input-modern pl-12"
+                />
+              </div>
             </div>
-            <button className="flex items-center space-x-2 px-4 py-3 border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors text-sm">
-              <FiFilter size={18} />
-              <span>Filtros</span>
-            </button>
-          </div>
+            <div className="flex space-x-3">
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+              >
+                <FiFilter className="h-4 w-4 mr-2" />
+                Filtros
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+              >
+                Buscar
+              </button>
+            </div>
+          </form>
         </div>
       </div>
 
-      {/* Table Container */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      {/* Clients Table */}
+      <div className="card-modern">
+        <div className="card-header-modern">
+          <h3 className="text-lg font-semibold text-gray-900">
+            Lista de Clientes
+          </h3>
+        </div>
+        
         <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200">
-              <tr>
-                <th className="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Cliente</th>
-                <th className="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Documento</th>
-                <th className="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Contacto</th>
-                <th className="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Ciudad</th>
-                <th className="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Estado</th>
-                <th className="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Tipo</th>
-                <th className="px-4 lg:px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {(clientes || []).map((cliente, index) => (
-                <tr key={cliente.id} className="hover:bg-gray-50 transition-colors duration-200">
-                  <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
-                    <div>
-                      <div className="text-sm font-medium text-gray-900 truncate max-w-32 lg:max-w-48">
-                        {cliente.nombre || 'Sin nombre'}
-                      </div>
-                      <div className="text-xs text-gray-500">ID: {cliente.id}</div>
-                    </div>
-                  </td>
-                  <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900 font-mono">{cliente.documento || 'Sin documento'}</div>
-                    <div className="text-xs text-gray-500">{cliente.tipo_documento || 'N/A'}</div>
-                  </td>
-                  <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
-                    <div className="max-w-32 lg:max-w-48">
-                      <div className="text-sm text-gray-900 truncate">{cliente.email || 'Sin email'}</div>
-                      <div className="text-sm text-gray-500 truncate">{cliente.telefono_principal || 'Sin teléfono'}</div>
-                    </div>
-                  </td>
-                  <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">{cliente.ciudad || 'Sin ciudad'}</div>
-                  </td>
-                  <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${getEstadoBadge(cliente.estado)}`}>
-                      {getEstadoText(cliente.estado)}
-                    </span>
-                  </td>
-                  <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
-                    <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${getTipoClienteBadge(cliente.tipo_cliente)}`}>
-                      {getTipoClienteText(cliente.tipo_cliente)}
-                    </span>
-                  </td>
-                  <td className="px-4 lg:px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center space-x-2">
-                      <button className="p-2 text-gray-400 hover:text-[#00312D] hover:bg-gray-100 rounded-lg transition-all duration-200" title="Ver detalles">
-                        <FiEye size={16} />
-                      </button>
-                      <button className="p-2 text-gray-400 hover:text-[#CCDD26] hover:bg-gray-100 rounded-lg transition-all duration-200" title="Editar">
-                        <FiEdit size={16} />
-                      </button>
-                      <button 
-                        onClick={() => handleDeleteClient(cliente.id)}
-                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200" 
-                        title="Eliminar"
-                      >
-                        <FiTrash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
+          {loading ? (
+            <div className="flex justify-center items-center py-12">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-400"></div>
+              <span className="ml-3 text-gray-600">Cargando clientes...</span>
+            </div>
+          ) : clientes.length === 0 ? (
+            <div className="text-center py-12">
+              <FiUsers className="mx-auto h-12 w-12 text-gray-400" />
+              <h3 className="mt-2 text-sm font-medium text-gray-900">No hay clientes</h3>
+              <p className="mt-1 text-sm text-gray-500">
+                Comienza creando un nuevo cliente.
+              </p>
+              <div className="mt-6">
+                <button className="btn btn-primary">
+                  <FiPlus className="h-4 w-4 mr-2" />
+                  Nuevo Cliente
+                </button>
+              </div>
+            </div>
+          ) : (
+            <table className="table-modern">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Contacto</th>
+                  <th>Tipo</th>
+                  <th>Estado</th>
+                  <th>Fecha Creación</th>
+                  <th>Acciones</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {clientes.filter(c => c && c.id).map((cliente) => (
+                  <tr key={cliente.id}>
+                    <td>
+                      <div className="flex items-center">
+                        <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-blue-500 rounded-lg flex items-center justify-center">
+                          <span className="text-white font-semibold text-sm">
+                            {cliente.nombre?.charAt(0).toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="ml-3">
+                          <div className="text-sm font-medium text-gray-900">
+                            {cliente.nombre}
+                          </div>
+                          <div className="text-sm text-gray-500">
+                            ID: {cliente.id}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="text-sm text-gray-900">{cliente.email}</div>
+                      <div className="text-sm text-gray-500">{cliente.telefono}</div>
+                    </td>
+                    <td>
+                      <span className={`badge-modern ${getTipoClienteBadge(cliente.tipo_cliente)}`}>
+                        {cliente.tipo_cliente || 'No especificado'}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`badge-modern ${getEstadoBadge(cliente.estado)}`}>
+                        {cliente.estado || 'No especificado'}
+                      </span>
+                    </td>
+                    <td className="text-sm text-gray-500">
+                      {cliente.fecha_creacion ? new Date(cliente.fecha_creacion).toLocaleDateString() : '-'}
+                    </td>
+                    <td>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200"
+                          title="Ver cliente"
+                        >
+                          <FiEye className="h-4 w-4" />
+                        </button>
+                        <button
+                          className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-all duration-200"
+                          title="Editar cliente"
+                        >
+                          <FiEdit className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(cliente.id)}
+                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200"
+                          title="Eliminar cliente"
+                        >
+                          <FiTrash2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-lg transition-all duration-200"
+                          title="Más opciones"
+                        >
+                          <FiMoreVertical className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
+
+        {/* Pagination */}
+        {pagination.pages > 1 && (
+          <div className="card-footer-modern">
+            <div className="flex items-center justify-between">
+              <div className="text-sm text-gray-700">
+                Mostrando {((pagination.page - 1) * pagination.limit) + 1} a {Math.min(pagination.page * pagination.limit, pagination.total)} de {pagination.total} resultados
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => handlePageChange(pagination.page - 1)}
+                  disabled={pagination.page === 1}
+                  className="btn btn-outline btn-sm disabled:opacity-50"
+                >
+                  Anterior
+                </button>
+                <span className="px-3 py-1 text-sm text-gray-700">
+                  Página {pagination.page} de {pagination.pages}
+                </span>
+                <button
+                  onClick={() => handlePageChange(pagination.page + 1)}
+                  disabled={pagination.page === pagination.pages}
+                  className="btn btn-outline btn-sm disabled:opacity-50"
+                >
+                  Siguiente
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-
-      {/* Pagination */}
-      {pagination.pages > 1 && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="text-sm text-gray-700">
-              Mostrando página <span className="font-medium">{pagination.page}</span> de <span className="font-medium">{pagination.pages}</span>
-            </div>
-            <div className="flex space-x-2">
-              <button
-                onClick={() => fetchClients(pagination.page - 1, searchTerm)}
-                disabled={pagination.page <= 1}
-                className="px-4 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                ← Anterior
-              </button>
-              <button
-                onClick={() => fetchClients(pagination.page + 1, searchTerm)}
-                disabled={pagination.page >= pagination.pages}
-                className="px-4 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                Siguiente →
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Empty State */}
-      {(clientes || []).length === 0 && !loading && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-12 text-center">
-          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <FiSearch className="text-gray-400" size={24} />
-          </div>
-          <h3 className="text-lg font-medium text-gray-900 mb-2">No se encontraron clientes</h3>
-          <p className="text-gray-500">Intenta ajustar los filtros de búsqueda o crear un nuevo cliente</p>
-        </div>
-      )}
     </div>
   );
 }

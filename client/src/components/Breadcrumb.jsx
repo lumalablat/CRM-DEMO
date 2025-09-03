@@ -1,53 +1,75 @@
-import { Link, useLocation } from 'react-router-dom';
-import { FiHome, FiChevronRight } from 'react-icons/fi';
+import { useLocation, Link } from 'react-router-dom';
+import { FiChevronRight, FiHome } from 'react-icons/fi';
 
 export default function Breadcrumb() {
   const location = useLocation();
   const pathnames = location.pathname.split('/').filter((x) => x);
 
   const breadcrumbNameMap = {
-    'usuarios': 'Usuarios',
-    'cargos': 'Cargos',
-    'roles': 'Roles',
-    'clientes': 'Clientes',
-    'productos': 'Productos',
-    'cotizaciones-tienda': 'Cotizaciones Tienda',
-    'pedidos-tienda': 'Pedidos Tienda',
-    'recibos-caja-tienda': 'Recibos Caja Tienda',
-    'proyectos': 'Proyectos',
-    'especificaciones': 'Especificaciones',
-    'cotizaciones-proyecto': 'Cotizaciones Proyecto',
-    'pedidos-proyecto': 'Pedidos Proyecto',
-    'recibos-caja-proyecto': 'Recibos Caja Proyecto',
-    'marketing': 'Marketing',
-    'pqrs': 'PQRs',
-    'instalaciones': 'Instalaciones'
+    '/': 'Dashboard',
+    '/clientes': 'Clientes',
+    '/usuarios': 'Usuarios',
+    '/cargos': 'Cargos',
+    '/roles': 'Roles',
+    '/productos': 'Productos',
+    '/cotizaciones-tienda': 'Cotizaciones Tienda',
+    '/pedidos-tienda': 'Pedidos Tienda',
+    '/recibos-caja-tienda': 'Recibos Caja Tienda',
+    '/proyectos': 'Proyectos',
+    '/especificaciones': 'Especificaciones',
+    '/cotizaciones-proyecto': 'Cotizaciones Proyecto',
+    '/pedidos-proyecto': 'Pedidos Proyecto',
+    '/recibos-caja-proyecto': 'Recibos Caja Proyecto',
+    '/marketing': 'Marketing',
+    '/pqrs': 'PQRs',
+    '/instalaciones': 'Instalaciones'
+  };
+
+  const getBreadcrumbName = (pathname) => {
+    return breadcrumbNameMap[pathname] || pathname.charAt(1).toUpperCase() + pathname.slice(2);
   };
 
   return (
-    <nav className="flex items-center space-x-2 mb-6 p-4 bg-white rounded-lg shadow-sm border border-gray-200">
-      <Link to="/" className="flex items-center text-gray-600 hover:text-[#CCDD26] transition-colors">
-        <FiHome className="h-4 w-4 mr-2" />
-        <span className="font-medium">Inicio</span>
-      </Link>
-      
-      {pathnames.map((value, index) => {
-        const last = index === pathnames.length - 1;
-        const to = `/${pathnames.slice(0, index + 1).join('/')}`;
-        const name = breadcrumbNameMap[value] || value;
-
-        return last ? (
-          <div key={to} className="flex items-center">
-            <FiChevronRight className="h-4 w-4 mx-2 text-gray-400" />
-            <span className="text-[#00312D] font-semibold">{name}</span>
-          </div>
-        ) : (
-          <Link key={to} to={to} className="flex items-center text-gray-600 hover:text-[#CCDD26] transition-colors">
-            <FiChevronRight className="h-4 w-4 mx-2 text-gray-400" />
-            <span className="font-medium">{name}</span>
+    <nav className="flex mb-6" aria-label="Breadcrumb">
+      <ol className="inline-flex items-center space-x-1 md:space-x-3">
+        <li className="inline-flex items-center">
+          <Link
+            to="/"
+            className="inline-flex items-center text-sm font-medium text-gray-700 hover:text-lime-600 transition-colors"
+          >
+            <FiHome className="w-4 h-4 mr-2" />
+            Dashboard
           </Link>
-        );
-      })}
+        </li>
+        {pathnames.map((value, index) => {
+          const last = index === pathnames.length - 1;
+          const to = `/${pathnames.slice(0, index + 1).join('/')}`;
+          const breadcrumbName = getBreadcrumbName(to);
+
+          return last ? (
+            <li key={to} aria-current="page">
+              <div className="flex items-center">
+                <FiChevronRight className="w-4 h-4 text-gray-400" />
+                <span className="ml-1 text-sm font-medium text-gray-500 md:ml-2">
+                  {breadcrumbName}
+                </span>
+              </div>
+            </li>
+          ) : (
+            <li key={to}>
+              <div className="flex items-center">
+                <FiChevronRight className="w-4 h-4 text-gray-400" />
+                <Link
+                  to={to}
+                  className="ml-1 text-sm font-medium text-gray-700 hover:text-lime-600 md:ml-2 transition-colors"
+                >
+                  {breadcrumbName}
+                </Link>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
     </nav>
   );
 }

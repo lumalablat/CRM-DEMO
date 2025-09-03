@@ -42,4 +42,5 @@ export const clientService = {
   deleteClient: (id) => api.delete(`/clients/${id}`)
 };
 
+export { api };
 export default api;
