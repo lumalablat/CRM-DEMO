@@ -1,10 +1,27 @@
 import axios from 'axios';
 
+// Configuración de URL base según el entorno
+const getBaseURL = () => {
+  // En producción, usar variable de entorno
+  if (import.meta.env.VITE_API_URL) {
+    return `${import.meta.env.VITE_API_URL}/api`;
+  }
+  
+  // En desarrollo, usar localhost
+  if (import.meta.env.DEV) {
+    return 'http://localhost:3001/api';
+  }
+  
+  // Fallback para producción si no hay variable de entorno
+  return '/api';
+};
+
 const api = axios.create({
-  baseURL: 'http://localhost:3001/api',
+  baseURL: getBaseURL(),
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 10000, // 10 segundos de timeout
 });
 
 // Request interceptor to add auth token

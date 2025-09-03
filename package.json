@@ -7,7 +7,12 @@
     "dev": "concurrently \"npm run server\" \"npm run client\"",
     "server": "cd server && npm run dev",
     "client": "cd client && npm start",
-    "build": "cd client && npm run build"
+    "build": "cd client && npm run build",
+    "build:server": "cd server && npm install --production",
+    "start:production": "cd server && NODE_ENV=production npm start",
+    "preview": "cd client && npm run preview",
+    "deploy:build": "npm run build && npm run build:server",
+    "deploy:test": "npm run build && npm run preview"
   },
   "keywords": [],
   "author": "",
