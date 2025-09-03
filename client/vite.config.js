@@ -9,13 +9,13 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
-    minify: 'terser',
+    minify: 'esbuild', // Usar esbuild en lugar de terser para compatibilidad
     rollupOptions: {
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom'],
           router: ['react-router-dom'],
-          icons: ['react-icons/fi', 'lucide-react']
+          icons: ['react-icons/fi']
         }
       }
     }
