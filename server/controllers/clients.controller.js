@@ -39,13 +39,12 @@ export async function getClients(req, res) {
     `;
     const [statsResult] = await query(statsSql, []);
     
-    // Then get the data with hardcoded LIMIT and OFFSET including city JOIN
+    // Then get the data with hardcoded LIMIT and OFFSET
     const dataSql = `
       SELECT 
         clients.*,
-        cities.name as ciudad_nombre
+        clients.ciudad as ciudad_nombre
       FROM clients 
-      LEFT JOIN cities ON cities.id = clients.cities
       ${whereClause} 
       ORDER BY clients.created_at DESC 
       LIMIT ${limitNum} OFFSET ${offsetNum}
