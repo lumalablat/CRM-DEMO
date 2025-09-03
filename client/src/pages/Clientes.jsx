@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Breadcrumb from '../components/Breadcrumb';
 import Pagination from '../components/Pagination';
+import AdvancedFilters from '../components/AdvancedFilters';
 import { FiPlus, FiSearch, FiEdit, FiTrash2, FiEye, FiFilter, FiUsers, FiDownload, FiX } from 'react-icons/fi';
 import { clientService } from '../services/api';
 
@@ -32,15 +33,30 @@ export default function Clientes() {
     empresas: 0,
     personas: 0
   });
+  
+  // Estados para filtros avanzados
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [advancedFilters, setAdvancedFilters] = useState({
+    ciudad: '',
+    naturaleza: '',
+    estado: '',
+    dateFrom: '',
+    dateTo: ''
+  });
+  const [isExporting, setIsExporting] = useState(false);
 
   // Fetch clients from database with server-side pagination
-  const fetchClients = async (page = 1, search = '') => {
+  const fetchClients = async (page = 1, search = '', filters = advancedFilters) => {
     try {
       setLoading(true);
       const params = {
         page,
         limit: 10,
-        search: search.trim()
+        search: search.trim(),
+        // Incluir filtros avanzados
+        ...Object.fromEntries(
+          Object.entries(filters).filter(([key, value]) => value && value.trim())
+        )
       };
       
       const response = await clientService.getClients(params);
@@ -90,17 +106,40 @@ export default function Clientes() {
   const handleSearch = (e) => {
     e.preventDefault();
     setIsSearching(true);
-    fetchClients(1, searchTerm); // Reset to page 1 when searching
+    fetchClients(1, searchTerm, advancedFilters); // Reset to page 1 when searching
   };
 
   const handleClearSearch = () => {
     setSearchTerm('');
     setIsSearching(false);
-    fetchClients(1, ''); // Reset to page 1 and clear search
+    fetchClients(1, '', advancedFilters); // Reset to page 1 and clear search
   };
 
   const handlePageChange = (newPage) => {
-    fetchClients(newPage, searchTerm);
+    fetchClients(newPage, searchTerm, advancedFilters);
+  };
+
+  // Funciones para filtros avanzados
+  const handleAdvancedFiltersChange = (newFilters) => {
+    setAdvancedFilters(newFilters);
+    setIsSearching(true);
+    fetchClients(1, searchTerm, newFilters); // Reset to page 1 when applying filters
+  };
+
+  const handleClearAdvancedFilters = () => {
+    const clearedFilters = {
+      ciudad: '',
+      naturaleza: '',
+      estado: '',
+      dateFrom: '',
+      dateTo: ''
+    };
+    setAdvancedFilters(clearedFilters);
+    fetchClients(1, searchTerm, clearedFilters);
+  };
+
+  const getActiveFiltersCount = () => {
+    return Object.values(advancedFilters).filter(value => value && value.trim()).length;
   };
 
   const handleDelete = async (id) => {
@@ -109,11 +148,59 @@ export default function Clientes() {
         await clientService.deleteClient(id);
         alert('Cliente eliminado exitosamente');
         // Refresh current page
-        fetchClients(pagination.page, searchTerm);
+        fetchClients(pagination.page, searchTerm, advancedFilters);
       } catch (error) {
         console.error('Error deleting client:', error);
         alert('Error al eliminar el cliente');
       }
+    }
+  };
+
+  // Función de exportación
+  const handleExport = async () => {
+    try {
+      setIsExporting(true);
+      
+      // Confirmar si hay muchos registros
+      if (pagination.total > 1000) {
+        const confirmed = window.confirm(
+          `Se exportarán ${pagination.total} registros. Esto puede tomar varios minutos. ¿Desea continuar?`
+        );
+        if (!confirmed) {
+          setIsExporting(false);
+          return;
+        }
+      }
+
+      const params = {
+        search: searchTerm.trim(),
+        ...Object.fromEntries(
+          Object.entries(advancedFilters).filter(([key, value]) => value && value.trim())
+        )
+      };
+
+      const response = await clientService.exportClients(params);
+      
+      // Crear blob y descargar archivo
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Clientes_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      alert('Archivo exportado exitosamente');
+    } catch (error) {
+      console.error('Error exporting clients:', error);
+      alert('Error al exportar clientes: ' + (error.response?.data?.message || error.message));
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -152,9 +239,22 @@ export default function Clientes() {
           </div>
           
                    <div className="mt-4 sm:mt-0 flex space-x-3">
-           <button className="btn btn-outline btn-sm">
-             <FiDownload className="h-4 w-4 mr-2" />
-             Exportar
+           <button 
+             onClick={handleExport}
+             disabled={isExporting || clientes.length === 0}
+             className="btn btn-outline btn-sm"
+           >
+             {isExporting ? (
+               <>
+                 <div className="animate-spin rounded-full h-4 w-4 border-b border-current mr-2"></div>
+                 Exportando...
+               </>
+             ) : (
+               <>
+                 <FiDownload className="h-4 w-4 mr-2" />
+                 Exportar Excel
+               </>
+             )}
            </button>
            <button className="btn btn-primary">
              <FiPlus className="h-4 w-4 mr-2" />
@@ -259,6 +359,16 @@ export default function Clientes() {
         </div>
       </div>
 
+      {/* Advanced Filters */}
+      <AdvancedFilters
+        filters={advancedFilters}
+        onFiltersChange={handleAdvancedFiltersChange}
+        isVisible={showAdvancedFilters}
+        onToggle={() => setShowAdvancedFilters(!showAdvancedFilters)}
+        onClear={handleClearAdvancedFilters}
+        activeFiltersCount={getActiveFiltersCount()}
+      />
+
       {/* Search and Filters */}
       <div className="card-modern mb-6">
         <div className="card-body-modern">
@@ -285,7 +395,7 @@ export default function Clientes() {
               </div>
               
               {/* Search result indicator */}
-              {searchTerm && (
+              {(searchTerm || getActiveFiltersCount() > 0) && (
                 <div className="mt-2 text-sm text-gray-600">
                   {isSearching ? (
                     <span className="flex items-center">
@@ -296,6 +406,11 @@ export default function Clientes() {
                     <span>
                       {pagination.total} resultado{pagination.total !== 1 ? 's' : ''} encontrado{pagination.total !== 1 ? 's' : ''}
                       {searchTerm && ` para "${searchTerm}"`}
+                      {getActiveFiltersCount() > 0 && (
+                        <span className="ml-2 text-xs text-blue-600">
+                          📋 {getActiveFiltersCount()} filtro{getActiveFiltersCount() !== 1 ? 's' : ''} aplicado{getActiveFiltersCount() !== 1 ? 's' : ''}
+                        </span>
+                      )}
                       <span className="ml-2 text-xs text-lime-600">
                         ✨ Búsqueda inteligente: ignora mayúsculas y acentos
                       </span>
@@ -305,13 +420,6 @@ export default function Clientes() {
               )}
                        </div>
              <div className="flex space-x-3">
-               <button
-                 type="button"
-                 className="btn btn-outline btn-sm"
-               >
-                 <FiFilter className="h-4 w-4 mr-2" />
-                 Filtros
-               </button>
                <button
                  type="submit"
                  className="btn btn-primary btn-sm"
@@ -346,13 +454,13 @@ export default function Clientes() {
                              <thead>
                  <tr>
                    <th style={{width: '14%'}}>Cliente</th>
-                   <th style={{width: '18%'}}>Correo</th>
-                   <th style={{width: '10%'}}>Ciudad</th>
+                   <th style={{width: '17%'}}>Correo</th>
+                   <th style={{width: '12%'}}>Ciudad</th>
                    <th style={{width: '8%'}}>Naturaleza</th>
-                   <th style={{width: '10%'}}>Teléfono</th>
+                   <th style={{width: '12%'}}>Teléfono</th>
                    <th style={{width: '7%'}}>Estado</th>
                    <th style={{width: '7%'}}>Fecha</th>
-                   <th style={{width: '26%'}}>Acciones</th>
+                   <th style={{width: '23%'}}>Acciones</th>
                  </tr>
                </thead>
               <tbody>
@@ -373,12 +481,12 @@ export default function Clientes() {
                         </div>
                       </div>
                     </td>
-                    <td style={{width: '18%'}}>
+                    <td style={{width: '17%'}}>
                       <div className="text-sm text-gray-900 email-cell">
                         {cliente.email || 'No especificado'}
                       </div>
                     </td>
-                    <td style={{width: '10%'}}>
+                    <td style={{width: '12%'}}>
                       <div className="text-sm text-gray-900 truncate">
                         {cliente.ciudad_nombre || 'No especificado'}
                       </div>
@@ -388,7 +496,7 @@ export default function Clientes() {
                         {cliente.naturaleza || 'No especificado'}
                       </div>
                     </td>
-                    <td style={{width: '10%'}}>
+                    <td style={{width: '12%'}}>
                       <div className="text-sm text-gray-900 truncate">
                         {cliente.telefono_principal || 'No especificado'}
                       </div>
@@ -401,7 +509,7 @@ export default function Clientes() {
                         {formatDate(cliente.created_at)}
                       </div>
                     </td>
-                    <td style={{width: '26%'}}>
+                    <td style={{width: '23%'}}>
                       <div className="flex items-center justify-start space-x-2">
                         <button className="px-2 py-1 text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 rounded-md transition-all duration-200 flex items-center space-x-1" title="Ver">
                           <FiEye className="h-3 w-3" />

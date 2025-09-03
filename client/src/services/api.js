@@ -56,7 +56,14 @@ export const clientService = {
   getClient: (id) => api.get(`/clients/${id}`),
   createClient: (data) => api.post('/clients', data),
   updateClient: (id, data) => api.put(`/clients/${id}`, data),
-  deleteClient: (id) => api.delete(`/clients/${id}`)
+  deleteClient: (id) => api.delete(`/clients/${id}`),
+  getCities: () => api.get('/clients/cities/list'),
+  exportClients: (params = {}) => {
+    return api.get('/clients/export/excel', { 
+      params,
+      responseType: 'blob' // Para manejar archivos binarios
+    });
+  }
 };
 
 export { api };
