@@ -39,7 +39,7 @@ export async function getClients(req, res) {
     `;
     const [statsResult] = await query(statsSql, []);
     
-    // Then get the data with hardcoded LIMIT and OFFSET
+    // Then get the data with hardcoded LIMIT and OFFSET - FIXED: using clients.ciudad directly
     const dataSql = `
       SELECT 
         clients.*,
