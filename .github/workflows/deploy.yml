@@ -1,0 +1,98 @@
+name: 🚀 Deploy CRM Sistema
+
+on:
+  push:
+    branches: 
+      - main      # Deploy to production
+      - develop   # Deploy to staging
+
+jobs:
+  deploy-production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    
+    steps:
+    - name: 🔄 Checkout code
+      uses: actions/checkout@v4
+      
+    - name: 🟢 Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20.17.0'
+        cache: 'npm'
+        
+    - name: 📦 Install dependencies
+      run: |
+        npm ci
+        cd server && npm ci
+        cd ../client && npm ci
+        
+    - name: 🧪 Run tests
+      run: |
+        cd server && npm test
+        cd ../client && npm test
+        
+    - name: 🏗️ Build client
+      run: |
+        cd client && npm run build
+        
+    - name: 🚀 Deploy to Production
+      run: |
+        echo "🎯 Deploying to PRODUCTION environment"
+        echo "🌐 URL: https://crm.fokuss.com"
+        # Aquí irían los comandos específicos de deploy a producción
+        # Por ejemplo: rsync, scp, docker push, etc.
+
+  deploy-staging:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: staging
+    
+    steps:
+    - name: 🔄 Checkout code
+      uses: actions/checkout@v4
+      
+    - name: 🟢 Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20.17.0'
+        cache: 'npm'
+        
+    - name: 📦 Install dependencies
+      run: |
+        npm ci
+        cd server && npm ci
+        cd ../client && npm ci
+        
+    - name: 🧪 Run tests
+      run: |
+        cd server && npm test
+        cd ../client && npm test
+        
+    - name: 🏗️ Build client
+      run: |
+        cd client && npm run build
+        
+    - name: 🚀 Deploy to Staging
+      run: |
+        echo "🎯 Deploying to STAGING environment"
+        echo "🌐 URL: https://staging.crm.fokuss.com"
+        # Aquí irían los comandos específicos de deploy a staging
+        # Por ejemplo: rsync, scp, docker push, etc.
+
+  notify:
+    needs: [deploy-production, deploy-staging]
+    if: always()
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: 📢 Notify deployment status
+      run: |
+        if [ "${{ needs.deploy-production.result }}" == "success" ]; then
+          echo "✅ Production deployment successful!"
+        elif [ "${{ needs.deploy-staging.result }}" == "success" ]; then
+          echo "✅ Staging deployment successful!"
+        else
+          echo "❌ Deployment failed!"
+        fi
