@@ -258,13 +258,45 @@ docker build -t crm-sistema .
 docker run -p 3001:3001 crm-sistema
 ```
 
+## 🔄 **Workflow de Desarrollo**
+
+Este proyecto utiliza **GitFlow** con dos ramas principales:
+
+- **`main`** - Código de producción estable
+- **`develop`** - Integración y testing de nuevas funcionalidades
+
+### **📖 Flujo de Trabajo Completo**
+Ver [WORKFLOW.md](./WORKFLOW.md) para instrucciones detalladas del flujo de desarrollo.
+
+### **🚀 Inicio Rápido para Desarrolladores**
+```bash
+# 1. Clonar y configurar
+git clone https://github.com/lumalablat/fokuss-app.git
+cd fokuss-app
+
+# 2. Cambiar a rama de desarrollo
+git checkout develop
+git pull origin develop
+
+# 3. Crear rama para nueva funcionalidad
+git checkout -b feature/mi-funcionalidad
+
+# 4. Desarrollar, commit y push
+git add .
+git commit -m "feat: nueva funcionalidad"
+git push -u origin feature/mi-funcionalidad
+
+# 5. Crear Pull Request: feature/mi-funcionalidad → develop
+```
+
 ## 🤝 **Contribución**
 
 1. **Fork** el proyecto
-2. **Crea** una rama para tu feature (`git checkout -b feature/AmazingFeature`)
-3. **Commit** tus cambios (`git commit -m 'Add some AmazingFeature'`)
+2. **Crea** una rama feature desde `develop` (`git checkout -b feature/AmazingFeature`)
+3. **Commit** tus cambios (`git commit -m 'feat: Add some AmazingFeature'`)
 4. **Push** a la rama (`git push origin feature/AmazingFeature`)
-5. **Abre** un Pull Request
+5. **Abre** un Pull Request hacia `develop`
+6. **Después del review**, se integrará a `develop` y luego a `main`
 
 ## 📄 **Licencia**
 
