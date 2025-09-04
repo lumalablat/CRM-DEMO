@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react';
 import Breadcrumb from '../components/Breadcrumb';
 import Pagination from '../components/Pagination';
 import AdvancedFilters from '../components/AdvancedFilters';
-import { FiPlus, FiSearch, FiEdit, FiTrash2, FiEye, FiFilter, FiUsers, FiDownload, FiX } from 'react-icons/fi';
+import EditClientModal from '../components/EditClientModal';
+import NewClientModal from '../components/NewClientModal';
+import { FiPlus, FiSearch, FiEdit, FiTrash2, FiFilter, FiUsers, FiDownload, FiX, FiCheck } from 'react-icons/fi';
 import { clientService } from '../services/api';
 
 // Componente para números animados
@@ -44,6 +46,16 @@ export default function Clientes() {
     dateTo: ''
   });
   const [isExporting, setIsExporting] = useState(false);
+  
+  // Estado para controlar cuando mostrar indicadores como "filtrado"
+  const [hasActiveSearch, setHasActiveSearch] = useState(false);
+  
+  // Estados para modal de edición
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingClientId, setEditingClientId] = useState(null);
+
+  // Estados para el modal de nuevo cliente
+  const [showNewModal, setShowNewModal] = useState(false);
 
   // Fetch clients from database with server-side pagination
   const fetchClients = async (page = 1, search = '', filters = advancedFilters) => {
@@ -106,12 +118,14 @@ export default function Clientes() {
   const handleSearch = (e) => {
     e.preventDefault();
     setIsSearching(true);
+    setHasActiveSearch(searchTerm.trim() !== '' || getActiveFiltersCount() > 0);
     fetchClients(1, searchTerm, advancedFilters); // Reset to page 1 when searching
   };
 
   const handleClearSearch = () => {
     setSearchTerm('');
     setIsSearching(false);
+    setHasActiveSearch(false);
     fetchClients(1, '', advancedFilters); // Reset to page 1 and clear search
   };
 
@@ -123,6 +137,7 @@ export default function Clientes() {
   const handleAdvancedFiltersChange = (newFilters) => {
     setAdvancedFilters(newFilters);
     setIsSearching(true);
+    setHasActiveSearch(searchTerm.trim() !== '' || Object.values(newFilters).filter(value => value && value.trim()).length > 0);
     fetchClients(1, searchTerm, newFilters); // Reset to page 1 when applying filters
   };
 
@@ -135,6 +150,7 @@ export default function Clientes() {
       dateTo: ''
     };
     setAdvancedFilters(clearedFilters);
+    setHasActiveSearch(searchTerm.trim() !== '');
     fetchClients(1, searchTerm, clearedFilters);
   };
 
@@ -142,18 +158,51 @@ export default function Clientes() {
     return Object.values(advancedFilters).filter(value => value && value.trim()).length;
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm('¿Estás seguro de que quieres eliminar este cliente?')) {
+  const handleToggleStatus = async (cliente) => {
+    const action = cliente.estado === 1 ? 'inactivar' : 'activar';
+    const confirmMessage = `¿Estás seguro de que quieres ${action} este cliente?`;
+    
+    if (window.confirm(confirmMessage)) {
       try {
-        await clientService.deleteClient(id);
-        alert('Cliente eliminado exitosamente');
+        const response = await clientService.toggleClientStatus(cliente.id);
+        alert(response.data.message);
         // Refresh current page
         fetchClients(pagination.page, searchTerm, advancedFilters);
       } catch (error) {
-        console.error('Error deleting client:', error);
-        alert('Error al eliminar el cliente');
+        console.error(`Error ${action}ing client:`, error);
+        alert(`Error al ${action} el cliente`);
       }
     }
+  };
+
+  // Funciones para modal de edición
+  const handleEdit = (clientId) => {
+    setEditingClientId(clientId);
+    setShowEditModal(true);
+  };
+
+  const handleCloseEditModal = () => {
+    setShowEditModal(false);
+    setEditingClientId(null);
+  };
+
+  const handleClientUpdated = () => {
+    // Refresh current page after client update
+    fetchClients(pagination.page, searchTerm, advancedFilters);
+  };
+
+  // Funciones para el modal de nuevo cliente
+  const handleNewClient = () => {
+    setShowNewModal(true);
+  };
+
+  const handleCloseNewModal = () => {
+    setShowNewModal(false);
+  };
+
+  const handleClientCreated = () => {
+    fetchClients(1, searchTerm, advancedFilters); // Ir a la primera página para ver el nuevo cliente
+    setPagination(prev => ({ ...prev, page: 1 }));
   };
 
   // Función de exportación
@@ -256,7 +305,10 @@ export default function Clientes() {
                </>
              )}
            </button>
-           <button className="btn btn-primary">
+           <button 
+             onClick={handleNewClient}
+             className="btn btn-primary"
+           >
              <FiPlus className="h-4 w-4 mr-2" />
              Nuevo Cliente
            </button>
@@ -277,13 +329,13 @@ export default function Clientes() {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-600">
                   Total Clientes
-                  {searchTerm && (
+                  {hasActiveSearch && (
                     <span className="ml-1 text-xs text-lime-600 font-normal">
                       (filtrado)
                     </span>
                   )}
                 </p>
-                <AnimatedNumber value={stats.total} isSearchActive={!!searchTerm} />
+                <AnimatedNumber value={stats.total} isSearchActive={hasActiveSearch} />
               </div>
             </div>
           </div>
@@ -300,13 +352,13 @@ export default function Clientes() {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-600">
                   Activos
-                  {searchTerm && (
+                  {hasActiveSearch && (
                     <span className="ml-1 text-xs text-lime-600 font-normal">
                       (filtrado)
                     </span>
                   )}
                 </p>
-                <AnimatedNumber value={stats.activos} isSearchActive={!!searchTerm} />
+                <AnimatedNumber value={stats.activos} isSearchActive={hasActiveSearch} />
               </div>
             </div>
           </div>
@@ -323,13 +375,13 @@ export default function Clientes() {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-600">
                   Empresas
-                  {searchTerm && (
+                  {hasActiveSearch && (
                     <span className="ml-1 text-xs text-lime-600 font-normal">
                       (filtrado)
                     </span>
                   )}
                 </p>
-                <AnimatedNumber value={stats.empresas} isSearchActive={!!searchTerm} />
+                <AnimatedNumber value={stats.empresas} isSearchActive={hasActiveSearch} />
               </div>
             </div>
           </div>
@@ -346,13 +398,13 @@ export default function Clientes() {
               <div className="ml-4">
                 <p className="text-sm font-medium text-gray-600">
                   Personas
-                  {searchTerm && (
+                  {hasActiveSearch && (
                     <span className="ml-1 text-xs text-lime-600 font-normal">
                       (filtrado)
                     </span>
                   )}
                 </p>
-                <AnimatedNumber value={stats.personas} isSearchActive={!!searchTerm} />
+                <AnimatedNumber value={stats.personas} isSearchActive={hasActiveSearch} />
               </div>
             </div>
           </div>
@@ -511,18 +563,33 @@ export default function Clientes() {
                     </td>
                     <td style={{width: '23%'}}>
                       <div className="flex items-center justify-start space-x-2">
-                        <button className="px-2 py-1 text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 rounded-md transition-all duration-200 flex items-center space-x-1" title="Ver">
-                          <FiEye className="h-3 w-3" />
-                          <span>Ver</span>
-                        </button>
-                        <button className="px-2 py-1 text-xs bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200 flex items-center space-x-1" title="Editar">
+                        <button 
+                          onClick={() => handleEdit(cliente.id)}
+                          className="px-2 py-1 text-xs bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200 flex items-center space-x-1" 
+                          title="Editar"
+                        >
                           <FiEdit className="h-3 w-3" />
                           <span>Editar</span>
                         </button>
-                        <button onClick={() => handleDelete(cliente.id)} className="px-2 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md transition-all duration-200 flex items-center space-x-1" title="Eliminar">
-                          <FiTrash2 className="h-3 w-3" />
-                          <span>Eliminar</span>
-                        </button>
+                        {cliente.estado === 1 ? (
+                          <button 
+                            onClick={() => handleToggleStatus(cliente)} 
+                            className="px-2 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md transition-all duration-200 flex items-center space-x-1" 
+                            title="Inactivar cliente"
+                          >
+                            <FiTrash2 className="h-3 w-3" />
+                            <span>Inactivar</span>
+                          </button>
+                        ) : (
+                          <button 
+                            onClick={() => handleToggleStatus(cliente)} 
+                            className="px-2 py-1 text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 rounded-md transition-all duration-200 flex items-center space-x-1" 
+                            title="Activar cliente"
+                          >
+                            <FiCheck className="h-3 w-3" />
+                            <span>Activar</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -544,6 +611,21 @@ export default function Clientes() {
           />
         )}
       </div>
+
+      {/* Modal de Edición */}
+      <EditClientModal
+        isOpen={showEditModal}
+        onClose={handleCloseEditModal}
+        clientId={editingClientId}
+        onClientUpdated={handleClientUpdated}
+      />
+
+      {/* Modal de Nuevo Cliente */}
+      <NewClientModal
+        isOpen={showNewModal}
+        onClose={handleCloseNewModal}
+        onClientCreated={handleClientCreated}
+      />
     </div>
   );
 }

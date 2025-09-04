@@ -56,14 +56,25 @@ export const clientService = {
   getClient: (id) => api.get(`/clients/${id}`),
   createClient: (data) => api.post('/clients', data),
   updateClient: (id, data) => api.put(`/clients/${id}`, data),
-  deleteClient: (id) => api.delete(`/clients/${id}`),
+  toggleClientStatus: (id) => api.patch(`/clients/${id}/toggle-status`),
   getCities: () => api.get('/clients/cities/list'),
+  getClientsStats: () => api.get('/clients/stats'),
   exportClients: (params = {}) => {
     return api.get('/clients/export/excel', { 
       params,
       responseType: 'blob' // Para manejar archivos binarios
     });
-  }
+  },
+  // Nuevos endpoints para formulario de edición
+  getCountries: () => api.get('/clients/countries'),
+  getDepartments: (countryCode) => api.get(`/clients/departments/${countryCode}`),
+  getCitiesByDepartment: (departmentCode) => api.get(`/clients/cities/department/${departmentCode}`),
+  getCityLocationInfo: (daneCode) => api.get(`/clients/cities/location/${daneCode}`),
+  getDocumentsTypes: () => api.get('/clients/documents-types'),
+  getOrigins: () => api.get('/clients/origins'),
+  getTiposRetencion: () => api.get('/clients/tipos-retencion'),
+  getTiposRespFiscal: () => api.get('/clients/tipos-resp-fiscal'),
+  getCostCenters: () => api.get('/clients/cost-centers')
 };
 
 export { api };

@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { useState, useEffect } from 'react';
 import { 
   FiUsers, 
   FiBriefcase, 
@@ -21,39 +22,8 @@ import {
   FiActivity
 } from 'react-icons/fi';
 import logo from '../assets/LogoFokuss.png';
+import { clientService } from '../services/api';
 
-const navigation = [
-  { 
-    name: 'Dashboard', 
-    href: '/', 
-    icon: FiHome,
-    badge: null
-  },
-  { 
-    name: 'Clientes', 
-    href: '/clientes', 
-    icon: FiUsers,
-    badge: { text: '245', variant: 'info' }
-  },
-  { 
-    name: 'Usuarios', 
-    href: '/usuarios', 
-    icon: FiUserCheck,
-    badge: null
-  },
-  { 
-    name: 'Cargos', 
-    href: '/cargos', 
-    icon: FiBriefcase,
-    badge: null
-  },
-  { 
-    name: 'Roles', 
-    href: '/roles', 
-    icon: FiShield,
-    badge: null
-  }
-];
 
 const projectsSection = [
   { 
@@ -181,6 +151,59 @@ function SidebarSection({ title, items }) {
 }
 
 export default function Sidebar({ open, setOpen }) {
+  const [clientsStats, setClientsStats] = useState({ activos: 0 });
+
+  // Obtener estadísticas de clientes
+  useEffect(() => {
+    const fetchClientsStats = async () => {
+      try {
+        const response = await clientService.getClientsStats();
+        if (response.data && response.data.success) {
+          setClientsStats(response.data.data);
+        }
+      } catch (error) {
+        console.error('Error fetching clients stats:', error);
+        // Mantener valor por defecto en caso de error
+      }
+    };
+
+    fetchClientsStats();
+  }, []);
+
+  // Actualizar la navegación con las estadísticas dinámicas
+  const navigationWithStats = [
+    { 
+      name: 'Dashboard', 
+      href: '/', 
+      icon: FiHome,
+      badge: null
+    },
+    { 
+      name: 'Clientes', 
+      href: '/clientes', 
+      icon: FiUsers,
+      badge: { text: clientsStats.activos.toString(), variant: 'info' }
+    },
+    { 
+      name: 'Usuarios', 
+      href: '/usuarios', 
+      icon: FiUserCheck,
+      badge: null
+    },
+    { 
+      name: 'Cargos', 
+      href: '/cargos', 
+      icon: FiBriefcase,
+      badge: null
+    },
+    { 
+      name: 'Roles', 
+      href: '/roles', 
+      icon: FiShield,
+      badge: null
+    }
+  ];
+
   return (
     <>
       {/* Mobile overlay */}
@@ -222,7 +245,7 @@ export default function Sidebar({ open, setOpen }) {
       {/* Navigation */}
         <div className="flex-1 px-4 py-6 space-y-1">
           {/* Main Navigation */}
-          <SidebarSection items={navigation} />
+          <SidebarSection items={navigationWithStats} />
 
           {/* Projects Section */}
           <SidebarSection title="Proyectos" items={projectsSection} />

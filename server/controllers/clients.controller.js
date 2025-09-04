@@ -6,49 +6,41 @@ function buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza, est
   // Determinar si necesitamos JOIN con cities
   const needsCitiesJoin = search && search.trim();
   
-  let baseWhereClause = 'WHERE (clients.deleted_at IS NULL OR clients.deleted_at = "" OR clients.deleted_at = "NULL")';
-  const params = [];
-  const searchParams = [];
-
-  // Búsqueda global
-  if (search && search.trim()) {
-    const searchTerm = search.trim().toLowerCase();
-    baseWhereClause += ` AND (
-      LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(clients.nombre, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ? OR 
-      LOWER(clients.documento) LIKE ? OR 
-      LOWER(clients.email) LIKE ? OR 
-      LOWER(clients.telefono_principal) LIKE ? OR 
-      LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(cities.name, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ? OR 
-      LOWER(clients.naturaleza) LIKE ? OR 
-      LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(clients.direccion, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ? OR
-      (clients.estado = 1 AND 'activo' LIKE ?) OR 
-      (clients.estado = 0 AND 'inactivo' LIKE ?)
+    let baseWhereClause = 'WHERE 1=1'; // Mostrar todos los clientes (activos e inactivos)
+    const params = [];
+    const searchParams = [];
+    
+  // Búsqueda global - limitada a Cliente, Correo, Ciudad y Teléfono
+    if (search && search.trim()) {
+      const searchTerm = search.trim().toLowerCase();
+      baseWhereClause += ` AND (
+        LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(clients.nombre, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ? OR 
+        LOWER(clients.email) LIKE ? OR 
+        LOWER(clients.telefono_principal) LIKE ? OR 
+      LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(cities.name, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ?
     )`;
     
-    const normalizedSearchTerm = searchTerm
-      .replace(/á/g, 'a').replace(/é/g, 'e').replace(/í/g, 'i')
-      .replace(/ó/g, 'o').replace(/ú/g, 'u').replace(/ñ/g, 'n');
-    
-    for (let i = 0; i < 9; i++) {
-      searchParams.push(`%${normalizedSearchTerm}%`);
+      const normalizedSearchTerm = searchTerm
+        .replace(/á/g, 'a').replace(/é/g, 'e').replace(/í/g, 'i')
+        .replace(/ó/g, 'o').replace(/ú/g, 'u').replace(/ñ/g, 'n');
+      
+    for (let i = 0; i < 4; i++) {
+        searchParams.push(`%${normalizedSearchTerm}%`);
+      }
+      params.push(...searchParams);
     }
-    params.push(...searchParams);
-  }
-  
-  if (dateFrom && dateTo) {
-    baseWhereClause += ' AND clients.created_at BETWEEN ? AND ?';
-    params.push(dateFrom, dateTo);
-  }
-  
+    
+    if (dateFrom && dateTo) {
+      baseWhereClause += ' AND clients.created_at BETWEEN ? AND ?';
+      params.push(dateFrom, dateTo);
+    }
+    
   if (ciudad && ciudad.trim()) {
     const ciudades = ciudad.split(',').map(c => c.trim()).filter(c => c);
     if (ciudades.length > 0) {
-      // Los valores de ciudad son IDs numéricos
-      const ciudadIds = ciudades.map(c => parseInt(c)).filter(id => !isNaN(id));
-      if (ciudadIds.length > 0) {
-        baseWhereClause += ` AND clients.ciudad IN (${ciudadIds.map(() => '?').join(',')})`;
-        params.push(...ciudadIds);
-      }
+      // Los valores de ciudad son dane_codes (pueden ser strings o números)
+      baseWhereClause += ` AND clients.ciudad IN (${ciudades.map(() => '?').join(',')})`;
+      params.push(...ciudades);
     }
   }
   
@@ -76,6 +68,32 @@ function buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza, est
   return { baseWhereClause, params, needsCitiesJoin };
 }
 
+// Obtener un cliente específico por ID
+export async function getClient(req, res) {
+  try {
+    const { id } = req.params;
+    const clients = await query(`
+      SELECT 
+        clients.*,
+        cities.name as ciudad_nombre,
+        documents_types.nombre as tipo_tercero_nombre
+      FROM clients 
+      LEFT JOIN cities ON clients.ciudad = cities.dane_code 
+      LEFT JOIN documents_types ON clients.tipo_tercero = documents_types.id
+      WHERE clients.id = ?
+    `, [id]);
+    
+    if (clients.length === 0) {
+      return res.status(404).json({ message: 'Cliente no encontrado' });
+    }
+    
+    res.json(clients[0]);
+  } catch (error) {
+    console.error('Error getting client:', error);
+    res.status(500).json({ message: 'Error al obtener cliente' });
+  }
+}
+
 export async function getClients(req, res) {
   try {
     const { 
@@ -100,11 +118,11 @@ export async function getClients(req, res) {
     
     // Para conteo y estadísticas, usar JOIN solo cuando sea necesario
     const countFromClause = needsCitiesJoin 
-      ? 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.id' 
+      ? 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code' 
       : 'FROM clients';
     
     // Para datos, SIEMPRE hacer JOIN para mostrar nombres de ciudades
-    const dataFromClause = 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.id';
+    const dataFromClause = 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code';
     
     // Obtener conteo total
     const countSql = `
@@ -170,43 +188,114 @@ export async function getClients(req, res) {
   }
 }
 
-export async function getClient(req, res) {
-  try {
-    const { id } = req.params;
-    const clients = await query('SELECT * FROM clients WHERE id = ? AND deleted_at IS NULL', [id]);
-    
-    if (clients.length === 0) {
-      return res.status(404).json({ message: 'Cliente no encontrado' });
+// Función para validar caracteres especiales en nombres
+function validateNameFields(clientData) {
+  const nameFields = ['primer_nombre', 'segundo_nombre', 'primer_apellido', 'segundo_apellido'];
+  const specialCharsRegex = /[^a-zA-Z0-9\s]/;
+  const errors = [];
+
+  nameFields.forEach(field => {
+    if (clientData[field] && specialCharsRegex.test(clientData[field])) {
+      errors.push(`${field.replace('_', ' ')} no puede contener caracteres especiales (@, #, $, %, &, etc.)`);
     }
-    
-    res.json(clients[0]);
-  } catch (error) {
-    console.error('Error getting client:', error);
-    res.status(500).json({ message: 'Error al obtener cliente' });
-  }
+  });
+
+  return errors;
 }
 
+// Crear un nuevo cliente
 export async function createClient(req, res) {
   try {
-    const { 
-      nombre, 
-      documento, 
-      email, 
-      telefono_principal,
-      ciudad,
-      direccion,
-      tipo_documento = 'CC',
-      estado = 'activo'
-    } = req.body;
+    const clientData = req.body;
+    console.log('🆕 Creating new client with data:', JSON.stringify(clientData, null, 2));
     
-    if (!nombre || !documento) {
-      return res.status(400).json({ message: 'Nombre y documento son requeridos' });
+    // Validar caracteres especiales en nombres
+    const nameValidationErrors = validateNameFields(clientData);
+    if (nameValidationErrors.length > 0) {
+      return res.status(400).json({
+        message: 'Errores de validación',
+        errors: nameValidationErrors
+      });
+    }
+
+    // Validar campos requeridos
+    if (!clientData.primer_nombre || !clientData.primer_apellido || !clientData.documento) {
+      return res.status(400).json({
+        message: 'Los campos primer_nombre, primer_apellido y documento son requeridos'
+      });
+    }
+
+    // Verificar si el documento ya existe
+    const existingClient = await query(
+      'SELECT id FROM clients WHERE documento = ? AND (deleted_at IS NULL OR deleted_at = "" OR deleted_at = "NULL")',
+      [clientData.documento]
+    );
+
+    if (existingClient.length > 0) {
+      return res.status(400).json({
+        message: 'Ya existe un cliente con este número de documento'
+      });
+    }
+
+    // Asegurar que el estado sea 1 (activo) para nuevos clientes
+    clientData.estado = 1;
+    
+    // CORRECCIONES DE GUARDADO:
+    
+    // 1. Campo naturaleza: Guardar con primera letra mayúscula
+    if (clientData.naturaleza) {
+      clientData.naturaleza = clientData.naturaleza.charAt(0).toUpperCase() + clientData.naturaleza.slice(1).toLowerCase();
     }
     
-    const result = await query(`
-      INSERT INTO clients (nombre, documento, email, telefono_principal, ciudad, direccion, tipo_documento, estado)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `, [nombre, documento, email, telefono_principal, ciudad, direccion, tipo_documento, estado]);
+    // 2. Campo digito_verificacion: Si está vacío, guardar como NULL
+    if (clientData.digito_verificacion === '' || clientData.digito_verificacion === undefined) {
+      clientData.digito_verificacion = null;
+    }
+    
+    // 3. Campo tipo_tercero: Guardar directamente el documents_types.id
+    // (El frontend envía el ID, lo guardamos tal como viene)
+    
+    // 4. Campos de auditoría: Obtener usuario logueado del token
+    if (req.user && req.user.id) {
+      clientData.created_by = req.user.id;
+      clientData.updated_by = req.user.id;
+    }
+    
+    // Filtrar solo los campos válidos de la tabla clients
+    const validFields = [
+      'actividad_comercial', 'ciudad', 'naturaleza', 'tipo_documento', 'documento',
+      'digito_verificacion', 'primer_nombre', 'segundo_nombre', 'primer_apellido',
+      'segundo_apellido', 'nombre', 'direccion', 'tipo_tercero', 'centro_costo',
+      'telefono_principal', 'telefono_alterno', 'email', 'email_factura_electronica',
+      'forma_pago', 'es_retenedor_fuente', 'retencion_fuente', 'responsabilidad_fiscal',
+      'precio_venta', 'url', 'habeas_data', 'iva', 'origen', 'estado',
+      'tipo_cliente', 'cupo_maximo', 'genero', 'envio_informacion', 'estado_civil',
+      'fecha_nacimiento', 'edad', 'created_by', 'updated_by'
+    ];
+    
+    const filteredData = {};
+    validFields.forEach(field => {
+      if (clientData[field] !== undefined && (clientData[field] !== '' || field === 'digito_verificacion')) {
+        filteredData[field] = clientData[field];
+      }
+    });
+    
+    console.log('🧹 Filtered data for database:', JSON.stringify(filteredData, null, 2));
+    
+    // Construir la consulta de inserción dinámicamente
+    const fields = Object.keys(filteredData);
+    const values = Object.values(filteredData);
+    const placeholders = fields.map(() => '?').join(', ');
+    
+    const insertSql = `
+      INSERT INTO clients (${fields.join(', ')}, created_at, updated_at)
+      VALUES (${placeholders}, NOW(), NOW())
+    `;
+    
+    console.log('📝 Insert SQL:', insertSql);
+    console.log('📊 Values:', values);
+    
+    const result = await query(insertSql, values);
     
     res.status(201).json({ 
       message: 'Cliente creado exitosamente',
@@ -214,29 +303,99 @@ export async function createClient(req, res) {
     });
   } catch (error) {
     console.error('Error creating client:', error);
+    if (error.code === 'ER_DUP_ENTRY') {
+      res.status(400).json({ message: 'Ya existe un cliente con este documento' });
+    } else {
     res.status(500).json({ message: 'Error al crear cliente' });
+    }
   }
 }
 
+// Actualizar un cliente existente
 export async function updateClient(req, res) {
   try {
     const { id } = req.params;
-    const { 
-      nombre, 
-      documento, 
-      email, 
-      telefono_principal,
-      ciudad,
-      direccion,
-      tipo_documento,
-      estado 
-    } = req.body;
+    const clientData = req.body;
     
-    const result = await query(`
+    // Validar caracteres especiales en nombres
+    const nameValidationErrors = validateNameFields(clientData);
+    if (nameValidationErrors.length > 0) {
+      return res.status(400).json({
+        message: 'Errores de validación',
+        errors: nameValidationErrors
+      });
+    }
+
+    // Verificar si el documento ya existe en otro cliente (si se está actualizando)
+    if (clientData.documento) {
+      const existingClient = await query(
+        'SELECT id FROM clients WHERE documento = ? AND id != ? AND (deleted_at IS NULL OR deleted_at = "" OR deleted_at = "NULL")',
+        [clientData.documento, id]
+      );
+
+      if (existingClient.length > 0) {
+        return res.status(400).json({
+          message: 'Ya existe otro cliente con este número de documento'
+        });
+      }
+    }
+    
+    // CORRECCIONES DE GUARDADO:
+    
+    // 1. Campo naturaleza: Guardar con primera letra mayúscula
+    if (clientData.naturaleza) {
+      clientData.naturaleza = clientData.naturaleza.charAt(0).toUpperCase() + clientData.naturaleza.slice(1).toLowerCase();
+    }
+    
+    // 2. Campo digito_verificacion: Si está vacío, guardar como NULL
+    if (clientData.digito_verificacion === '' || clientData.digito_verificacion === undefined) {
+      clientData.digito_verificacion = null;
+    }
+    
+    // 3. Campo tipo_tercero: Guardar directamente el documents_types.id
+    // (El frontend envía el ID, lo guardamos tal como viene)
+    
+    // 4. Campos de auditoría: Obtener usuario logueado del token
+    if (req.user && req.user.id) {
+      clientData.updated_by = req.user.id;
+    }
+    
+    // Filtrar solo los campos válidos de la tabla clients
+    const validFields = [
+      'actividad_comercial', 'ciudad', 'naturaleza', 'tipo_documento', 'documento',
+      'digito_verificacion', 'primer_nombre', 'segundo_nombre', 'primer_apellido',
+      'segundo_apellido', 'nombre', 'direccion', 'tipo_tercero', 'centro_costo',
+      'telefono_principal', 'telefono_alterno', 'email', 'email_factura_electronica',
+      'forma_pago', 'es_retenedor_fuente', 'retencion_fuente', 'responsabilidad_fiscal',
+      'precio_venta', 'url', 'habeas_data', 'iva', 'origen', 'estado',
+      'tipo_cliente', 'cupo_maximo', 'genero', 'envio_informacion', 'estado_civil',
+      'fecha_nacimiento', 'edad', 'created_by', 'updated_by'
+    ];
+    
+    const filteredData = {};
+    validFields.forEach(field => {
+      if (clientData[field] !== undefined && (clientData[field] !== '' || field === 'digito_verificacion')) {
+        filteredData[field] = clientData[field];
+      }
+    });
+    
+    // Agregar updated_at
+    filteredData.updated_at = new Date();
+    
+    console.log('🧹 Filtered data for update:', JSON.stringify(filteredData, null, 2));
+    
+    // Construir la consulta de actualización dinámicamente
+    const fields = Object.keys(filteredData);
+    const values = Object.values(filteredData);
+    const setClause = fields.map(field => `${field} = ?`).join(', ');
+    
+    const updateSql = `
       UPDATE clients 
-      SET nombre = ?, documento = ?, email = ?, telefono_principal = ?, ciudad = ?, direccion = ?, tipo_documento = ?, estado = ?
-      WHERE id = ? AND deleted_at IS NULL
-    `, [nombre, documento, email, telefono_principal, ciudad, direccion, tipo_documento, estado, id]);
+      SET ${setClause}
+      WHERE id = ?
+    `;
+    
+    const result = await query(updateSql, [...values, id]);
     
     if (result.affectedRows === 0) {
       return res.status(404).json({ message: 'Cliente no encontrado' });
@@ -245,26 +404,58 @@ export async function updateClient(req, res) {
     res.json({ message: 'Cliente actualizado exitosamente' });
   } catch (error) {
     console.error('Error updating client:', error);
+    if (error.code === 'ER_DUP_ENTRY') {
+      res.status(400).json({ message: 'Ya existe un cliente con este documento' });
+    } else {
     res.status(500).json({ message: 'Error al actualizar cliente' });
+    }
   }
 }
 
-export async function deleteClient(req, res) {
+// Función para cambiar estado del cliente (activar/inactivar)
+export async function toggleClientStatus(req, res) {
   try {
     const { id } = req.params;
+    console.log(`🔄 Toggling status for client with ID: ${id}`);
     
+    // Primero obtenemos el estado actual
+    const [currentClient] = await query('SELECT estado FROM clients WHERE id = ?', [id]);
+    
+    if (!currentClient) {
+      return res.status(404).json({ message: 'Cliente no encontrado' });
+    }
+    
+    const currentStatus = currentClient.estado;
+    const newStatus = currentStatus === 1 ? 0 : 1;
+    const action = newStatus === 1 ? 'activado' : 'inactivado';
+    
+    console.log(`🔄 Changing status from ${currentStatus} to ${newStatus} (${action})`);
+    
+    // Actualizar el estado
     const result = await query(`
-      UPDATE clients SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL
-    `, [id]);
+      UPDATE clients 
+      SET 
+        estado = ?, 
+        updated_at = CONVERT_TZ(NOW(), @@session.time_zone, '-05:00'),
+        updated_by = ?,
+        deleted_at = ${newStatus === 0 ? "CONVERT_TZ(NOW(), @@session.time_zone, '-05:00')" : 'NULL'}
+      WHERE id = ?
+    `, [newStatus, req.user?.id || null, id]);
     
     if (result.affectedRows === 0) {
       return res.status(404).json({ message: 'Cliente no encontrado' });
     }
     
-    res.json({ message: 'Cliente eliminado exitosamente' });
+    res.json({ 
+      message: `Cliente ${action} exitosamente`,
+      newStatus: newStatus
+    });
   } catch (error) {
-    console.error('Error deleting client:', error);
-    res.status(500).json({ message: 'Error al eliminar cliente' });
+    console.error('Error toggling client status:', error);
+    res.status(500).json({ 
+      message: 'Error al cambiar estado del cliente',
+      error: error.message 
+    });
   }
 }
 
@@ -272,9 +463,9 @@ export async function deleteClient(req, res) {
 export async function getCities(req, res) {
   try {
     const cities = await query(`
-      SELECT DISTINCT c.id, c.name 
+      SELECT DISTINCT c.dane_code as id, c.name 
       FROM cities c
-      INNER JOIN clients cl ON c.id = cl.ciudad
+      INNER JOIN clients cl ON c.dane_code = cl.ciudad
       WHERE cl.ciudad IS NOT NULL 
         AND (cl.deleted_at IS NULL OR cl.deleted_at = '' OR cl.deleted_at = 'NULL')
         AND c.name IS NOT NULL
@@ -325,7 +516,7 @@ export async function exportClients(req, res) {
     }
     
     // Obtener todos los datos para exportar - SIEMPRE con nombres de ciudades
-    const exportFromClause = 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.id';
+    const exportFromClause = 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code';
     const exportSql = `
       SELECT 
         clients.id as 'ID',
@@ -395,5 +586,209 @@ export async function exportClients(req, res) {
   } catch (error) {
     console.error('Error exporting clients:', error);
     res.status(500).json({ message: 'Error al exportar clientes' });
+  }
+}
+
+// Obtener países
+export async function getCountries(req, res) {
+  try {
+    const countries = await query(`
+      SELECT ss_cod_pais, ss_nom_pais 
+      FROM countries 
+      ORDER BY ss_nom_pais ASC
+    `);
+    res.json(countries);
+  } catch (error) {
+    console.error('Error fetching countries:', error);
+    res.status(500).json({ message: 'Error al obtener países' });
+  }
+}
+
+// Obtener departamentos por país
+export async function getDepartments(req, res) {
+  try {
+    const { countryCode } = req.params;
+    console.log('🏛️ Backend: Getting departments for country:', countryCode);
+    
+    const departments = await query(`
+      SELECT id, code, name 
+      FROM departments 
+      WHERE country_code = ? 
+      ORDER BY name ASC
+    `, [countryCode]);
+    
+    console.log('🏛️ Backend: Found departments:', departments.length, departments.slice(0, 3));
+    res.json(departments);
+  } catch (error) {
+    console.error('Error fetching departments:', error);
+    res.status(500).json({ message: 'Error al obtener departamentos' });
+  }
+}
+
+// Obtener ciudades por departamento
+export async function getCitiesByDepartment(req, res) {
+  try {
+    const { departmentCode } = req.params;
+    console.log('🏙️ Backend: Getting cities for department:', departmentCode);
+    
+    const cities = await query(`
+      SELECT dane_code as id, name 
+      FROM cities 
+      WHERE department_code = ? 
+      ORDER BY name ASC
+    `, [departmentCode]);
+    
+    console.log('🏙️ Backend: Found cities:', cities.length, cities.slice(0, 3));
+    res.json(cities);
+  } catch (error) {
+    console.error('Error fetching cities by department:', error);
+    res.status(500).json({ message: 'Error al obtener ciudades' });
+  }
+}
+
+// Obtener información de país y departamento basado en dane_code de ciudad
+export async function getCityLocationInfo(req, res) {
+  try {
+    const { daneCode } = req.params;
+    console.log('🌍 Backend: Getting location info for city dane_code:', daneCode);
+    
+    const locationInfo = await query(`
+      SELECT 
+        c.dane_code as city_dane_code,
+        c.name as city_name,
+        c.department_code,
+        d.name as department_name,
+        d.country_code,
+        co.ss_nom_pais as country_name
+      FROM cities c
+      LEFT JOIN departments d ON c.department_code = d.code
+      LEFT JOIN countries co ON d.country_code = co.ss_cod_pais
+      WHERE c.dane_code = ?
+    `, [daneCode]);
+    
+    if (locationInfo.length === 0) {
+      return res.status(404).json({ message: 'Ciudad no encontrada' });
+    }
+    
+    console.log('🌍 Backend: Found location info:', locationInfo[0]);
+    res.json(locationInfo[0]);
+  } catch (error) {
+    console.error('Error fetching city location info:', error);
+    res.status(500).json({ message: 'Error al obtener información de ubicación' });
+  }
+}
+
+// Obtener tipos de documentos
+export async function getDocumentsTypes(req, res) {
+  try {
+    const documentsTypes = await query(`
+      SELECT id, nombre as tipo 
+      FROM documents_types 
+      ORDER BY nombre ASC
+    `);
+    res.json(documentsTypes);
+  } catch (error) {
+    console.error('Error fetching documents types:', error);
+    res.status(500).json({ message: 'Error al obtener tipos de documentos' });
+  }
+}
+
+// Obtener orígenes
+export async function getOrigins(req, res) {
+  try {
+    const origins = await query(`
+      SELECT id, origen 
+      FROM origin 
+      ORDER BY origen ASC
+    `);
+    res.json(origins);
+  } catch (error) {
+    console.error('Error fetching origins:', error);
+    res.status(500).json({ message: 'Error al obtener orígenes' });
+  }
+}
+
+// Obtener tipos de retención
+export async function getTiposRetencion(req, res) {
+  try {
+    const tipos = await query(`
+      SELECT id, tipo 
+      FROM tipos_retencion 
+      ORDER BY tipo ASC
+    `);
+    res.json(tipos);
+  } catch (error) {
+    console.error('Error fetching tipos retencion:', error);
+    res.status(500).json({ message: 'Error al obtener tipos de retención' });
+  }
+}
+
+// Obtener tipos de responsabilidad fiscal
+export async function getTiposRespFiscal(req, res) {
+  try {
+    const tipos = await query(`
+      SELECT id, tipo 
+      FROM tipos_resp_fiscal 
+      ORDER BY tipo ASC
+    `);
+    res.json(tipos);
+  } catch (error) {
+    console.error('Error fetching tipos resp fiscal:', error);
+    res.status(500).json({ message: 'Error al obtener tipos de responsabilidad fiscal' });
+  }
+}
+
+// Obtener centros de costo
+export async function getCostCenters(req, res) {
+  try {
+    const costCenters = await query(`
+      SELECT id, nombre 
+      FROM cost_center 
+      ORDER BY nombre ASC
+    `);
+    res.json(costCenters);
+  } catch (error) {
+    console.error('Error fetching cost centers:', error);
+    res.status(500).json({ message: 'Error al obtener centros de costo' });
+  }
+}
+
+// Función para obtener solo estadísticas básicas (para el sidebar)
+export async function getClientsStats(req, res) {
+  try {
+    console.log('📊 Getting clients stats for sidebar...');
+    
+    const statsSql = `
+      SELECT 
+        COUNT(*) as total,
+        SUM(CASE WHEN estado = 1 THEN 1 ELSE 0 END) as activos,
+        SUM(CASE WHEN estado = 1 AND naturaleza = 'juridica' THEN 1 ELSE 0 END) as empresas,
+        SUM(CASE WHEN estado = 1 AND naturaleza = 'natural' THEN 1 ELSE 0 END) as personas
+      FROM clients 
+    `;
+    
+    const [statsResult] = await query(statsSql);
+    
+    const stats = {
+      total: parseInt(statsResult.total) || 0,
+      activos: parseInt(statsResult.activos) || 0,
+      empresas: parseInt(statsResult.empresas) || 0,
+      personas: parseInt(statsResult.personas) || 0
+    };
+    
+    console.log('📊 Stats result:', stats);
+    
+    res.json({
+      success: true,
+      data: stats
+    });
+    
+  } catch (error) {
+    console.error('❌ Error getting clients stats:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error al obtener estadísticas de clientes',
+      error: error.message
+    });
   }
 }

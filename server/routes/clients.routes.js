@@ -5,9 +5,19 @@ import {
   getClient, 
   createClient, 
   updateClient, 
-  deleteClient,
+  toggleClientStatus,
   getCities,
-  exportClients
+  exportClients,
+  getCountries,
+  getDepartments,
+  getCitiesByDepartment,
+  getCityLocationInfo,
+  getDocumentsTypes,
+  getOrigins,
+  getTiposRetencion,
+  getTiposRespFiscal,
+  getCostCenters,
+  getClientsStats
 } from '../controllers/clients.controller.js';
 
 const router = express.Router();
@@ -15,11 +25,24 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get('/', getClients);
+router.get('/stats', getClientsStats);
 router.get('/cities/list', getCities);
 router.get('/export/excel', exportClients);
+
+// Nuevas rutas para formulario de edición
+router.get('/countries', getCountries);
+router.get('/departments/:countryCode', getDepartments);
+router.get('/cities/department/:departmentCode', getCitiesByDepartment);
+router.get('/cities/location/:daneCode', getCityLocationInfo);
+router.get('/documents-types', getDocumentsTypes);
+router.get('/origins', getOrigins);
+router.get('/tipos-retencion', getTiposRetencion);
+router.get('/tipos-resp-fiscal', getTiposRespFiscal);
+router.get('/cost-centers', getCostCenters);
+
 router.get('/:id', getClient);
 router.post('/', createClient);
 router.put('/:id', updateClient);
-router.delete('/:id', deleteClient);
+router.patch('/:id/toggle-status', toggleClientStatus);
 
 export default router;
