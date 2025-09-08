@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Clientes from './pages/Clientes';
+import SagLogs from './pages/SagLogs';
 import Breadcrumb from './components/Breadcrumb';
 
 function ProtectedRoute({ children }) {
@@ -60,6 +61,7 @@ function AppRoutes() {
         }>
           <Route index element={<Navigate to="/clientes" replace />} />
           <Route path="clientes" element={<Clientes />} />
+          <Route path="logs" element={<SagLogs />} />
           <Route path="usuarios" element={<GenericPage title="Gestión de Usuarios" description="Administra los usuarios del sistema" />} />
           <Route path="cargos" element={<GenericPage title="Gestión de Cargos" description="Administra los cargos y posiciones" />} />
           <Route path="roles" element={<GenericPage title="Gestión de Roles" description="Administra los roles y permisos" />} />

@@ -1,5 +1,52 @@
 import { query } from '../config/db.js';
 import * as XLSX from 'xlsx';
+import sagIntegrationService from '../services/sagIntegrationService.js';
+
+// Función para detectar cambios relevantes en la edición de clientes
+function detectChanges(original, updated) {
+  // Campos relevantes para la detección de cambios (excluimos campos de auditoría)
+  const relevantFields = [
+    'actividad_comercial', 'ciudad', 'naturaleza', 'tipo_documento', 'documento',
+    'digito_verificacion', 'primer_nombre', 'segundo_nombre', 'primer_apellido',
+    'segundo_apellido', 'nombre', 'direccion', 'tipo_tercero', 'centro_costo',
+    'telefono_principal', 'telefono_alterno', 'email', 'email_factura_electronica',
+    'forma_pago', 'es_retenedor_fuente', 'retencion_fuente', 'responsabilidad_fiscal',
+    'precio_venta', 'url', 'habeas_data', 'iva', 'origen', 'estado',
+    'tipo_cliente', 'cupo_maximo', 'genero', 'envio_informacion', 'estado_civil',
+    'fecha_nacimiento', 'edad'
+  ];
+
+  for (const field of relevantFields) {
+    if (updated.hasOwnProperty(field)) {
+      const originalValue = original[field];
+      const updatedValue = updated[field];
+      
+      // Normalizar valores para comparación
+      const normalizedOriginal = normalizeValue(originalValue);
+      const normalizedUpdated = normalizeValue(updatedValue);
+      
+      if (normalizedOriginal !== normalizedUpdated) {
+        console.log(`🔍 Cambio detectado en ${field}: "${normalizedOriginal}" → "${normalizedUpdated}"`);
+        return true;
+      }
+    }
+  }
+  
+  return false;
+}
+
+// Función helper para normalizar valores para comparación
+function normalizeValue(value) {
+  if (value === null || value === undefined || value === '') {
+    return '';
+  }
+  
+  if (typeof value === 'string') {
+    return value.trim().toLowerCase();
+  }
+  
+  return String(value);
+}
 
 // Función helper para construir filtros
 function buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza, estado) {
@@ -296,11 +343,27 @@ export async function createClient(req, res) {
     console.log('📊 Values:', values);
     
     const result = await query(insertSql, values);
+    const newClientId = result.insertId;
     
+    // Responder inmediatamente al cliente
     res.status(201).json({ 
       message: 'Cliente creado exitosamente',
-      id: result.insertId 
+      id: newClientId 
     });
+
+    // Integración SAG en segundo plano (no bloquea la respuesta)
+    if (req.user) {
+      const userIp = req.ip || req.connection.remoteAddress;
+      
+      // Ejecutar en background sin esperar
+      sagIntegrationService.integrateNewClient(newClientId, req.user, userIp)
+        .then(result => {
+          console.log(`✅ Integración SAG completada para cliente ${newClientId}: ${result.status}`);
+        })
+        .catch(error => {
+          console.error(`❌ Error en integración SAG para cliente ${newClientId}:`, error.message);
+        });
+    }
   } catch (error) {
     console.error('Error creating client:', error);
     if (error.code === 'ER_DUP_ENTRY') {
@@ -316,6 +379,12 @@ export async function updateClient(req, res) {
   try {
     const { id } = req.params;
     const clientData = req.body;
+    
+    // Obtener datos originales del cliente para detectar cambios
+    const [originalClient] = await query('SELECT * FROM clients WHERE id = ?', [id]);
+    if (!originalClient) {
+      return res.status(404).json({ message: 'Cliente no encontrado' });
+    }
     
     // Validar caracteres especiales en nombres
     const nameValidationErrors = validateNameFields(clientData);
@@ -400,8 +469,15 @@ export async function updateClient(req, res) {
     if (result.affectedRows === 0) {
       return res.status(404).json({ message: 'Cliente no encontrado' });
     }
+
+    // Detectar cambios para determinar si mostrar advertencia SAG
+    const hasChanges = detectChanges(originalClient, filteredData);
     
-    res.json({ message: 'Cliente actualizado exitosamente' });
+    res.json({ 
+      message: 'Cliente actualizado exitosamente',
+      hasChanges: hasChanges,
+      requiresSagSync: hasChanges // Indica si se requiere sincronización manual con SAG
+    });
   } catch (error) {
     console.error('Error updating client:', error);
     if (error.code === 'ER_DUP_ENTRY') {
