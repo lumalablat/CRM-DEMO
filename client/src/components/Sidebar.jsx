@@ -60,12 +60,6 @@ const projectsSection = [
 
 const storeSection = [
   { 
-    name: 'Productos', 
-    href: '/productos', 
-    icon: FiPackage,
-    badge: { text: '156', variant: 'info' }
-  },
-  { 
     name: 'Cotizaciones Tienda', 
     href: '/cotizaciones-tienda', 
     icon: FiShoppingCart,
@@ -201,6 +195,12 @@ export default function Sidebar({ open, setOpen }) {
       href: '/roles', 
       icon: FiShield,
       badge: null
+    },
+    { 
+      name: 'Productos', 
+      href: '/productos', 
+      icon: FiPackage,
+      badge: { text: '156', variant: 'info' }
     }
   ];
 
@@ -227,7 +227,7 @@ export default function Sidebar({ open, setOpen }) {
               />
             </div>
             <span className="ml-3 text-lg font-bold text-white">
-              Fokuss CRM
+              Fokuss APP
             </span>
           </div>
           

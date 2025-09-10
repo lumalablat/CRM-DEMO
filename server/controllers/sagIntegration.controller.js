@@ -1,4 +1,4 @@
-import sagIntegrationService from '../services/sagIntegrationService.js';
+import SagIntegrationService from '../services/sagIntegrationService.js';
 import { query } from '../config/db.js';
 
 // Integrar nuevo cliente con SAG
@@ -25,7 +25,7 @@ export async function integrateNewClient(req, res) {
     }
 
     // Ejecutar integración
-    const result = await sagIntegrationService.integrateNewClient(clientId, user, userIp);
+    const result = await SagIntegrationService.integrateNewClient(clientId, user, userIp);
 
     res.json({
       success: result.success,
@@ -48,7 +48,7 @@ export async function integrateNewClient(req, res) {
 // Obtener logs de integración (solo admins)
 export async function getLogs(req, res) {
   try {
-    const { page = 1, limit = 50, status, userId, clientId, startDate, endDate } = req.query;
+    const { page = 1, limit = 10, status, userId, clientId, startDate, endDate, operation } = req.query;
     const offset = (page - 1) * limit;
 
     let whereConditions = [];
@@ -80,26 +80,30 @@ export async function getLogs(req, res) {
       queryParams.push(endDate);
     }
 
+    if (operation) {
+      whereConditions.push('operation_type = ?');
+      queryParams.push(operation);
+    }
+
     const whereClause = whereConditions.length > 0 ? 'WHERE ' + whereConditions.join(' AND ') : '';
 
-    // Consulta principal
+    // Consulta principal - usar interpolación para LIMIT y OFFSET
     const logsQuery = `
       SELECT 
         id, timestamp, user_name, user_email, operation_type, 
         client_id, client_name, sag_status, sag_message, 
-        response_time_ms, retry_count, created_at
-      FROM sag_integration_logs 
-      ${whereClause}
+        response_time_ms, retry_count, created_at, updated_at,
+        request_xml, response_xml, error_details, user_ip, json_file_path
+      FROM sag_integration_logs${whereClause ? ' ' + whereClause : ''}
       ORDER BY timestamp DESC 
-      LIMIT ? OFFSET ?
+      LIMIT ${parseInt(limit)} OFFSET ${parseInt(offset)}
     `;
-
-    queryParams.push(parseInt(limit), parseInt(offset));
+    
     const logs = await query(logsQuery, queryParams);
 
     // Contar total para paginación
-    const countQuery = `SELECT COUNT(*) as total FROM sag_integration_logs ${whereClause}`;
-    const countParams = queryParams.slice(0, -2); // Remover limit y offset
+    const countQuery = `SELECT COUNT(*) as total FROM sag_integration_logs${whereClause ? ' ' + whereClause : ''}`;
+    const countParams = whereConditions.length > 0 ? queryParams : [];
     const [countResult] = await query(countQuery, countParams);
     const total = countResult.total;
 
@@ -165,7 +169,7 @@ export async function retryIntegration(req, res) {
     const userIp = req.ip || req.connection.remoteAddress;
 
     // Obtener el log original
-    const [logs] = await query('SELECT * FROM sag_integration_logs WHERE id = ?', [logId]);
+    const logs = await query('SELECT * FROM sag_integration_logs WHERE id = ?', [logId]);
     
     if (logs.length === 0) {
       return res.status(404).json({
@@ -176,11 +180,22 @@ export async function retryIntegration(req, res) {
 
     const originalLog = logs[0];
 
+    // Validar que el log tenga los datos necesarios
+    if (!originalLog.client_id) {
+      console.error('Error: Log sin client_id:', originalLog);
+      return res.status(400).json({
+        success: false,
+        message: 'El log no tiene un client_id válido'
+      });
+    }
+
+    console.log('Reintentando integración para client_id:', originalLog.client_id);
+
     // Incrementar contador de reintentos
     await query('UPDATE sag_integration_logs SET retry_count = retry_count + 1 WHERE id = ?', [logId]);
 
     // Ejecutar nueva integración
-    const result = await sagIntegrationService.integrateNewClient(
+    const result = await SagIntegrationService.integrateNewClient(
       originalLog.client_id, 
       user, 
       userIp
@@ -268,6 +283,25 @@ export async function getStats(req, res) {
     res.status(500).json({
       success: false,
       message: 'Error obteniendo estadísticas',
+      error: error.message
+    });
+  }
+}
+
+// Verificar estado del servidor SAG
+export async function checkSagServerStatus(req, res) {
+  try {
+    const status = await SagIntegrationService.checkSagServerStatus();
+    
+    res.json({
+      success: true,
+      sagServer: status
+    });
+  } catch (error) {
+    console.error('Error verificando estado SAG:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error verificando estado del servidor SAG',
       error: error.message
     });
   }

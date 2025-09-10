@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { sagIntegrationService } from '../services/sagIntegrationService';
+import { cleanupService } from '../services/cleanupService';
 import { toast } from 'react-hot-toast';
 import { 
   CheckCircleIcon, 
@@ -10,6 +11,7 @@ import {
   EyeIcon,
   ChartBarIcon
 } from '@heroicons/react/24/outline';
+import { FiX, FiUser, FiMessageSquare, FiFileText } from 'react-icons/fi';
 
 export default function SagLogs() {
   const { user } = useAuth();
@@ -22,9 +24,19 @@ export default function SagLogs() {
     status: '',
     startDate: '',
     endDate: '',
+    operation: '',
     page: 1,
-    limit: 50
+    limit: 10
   });
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalItems: 0,
+    itemsPerPage: 10
+  });
+  const [cleanupStats, setCleanupStats] = useState(null);
+  const [showCleanupPanel, setShowCleanupPanel] = useState(false);
+  const [cleanupLoading, setCleanupLoading] = useState(false);
 
   // Verificar que el usuario sea admin
   useEffect(() => {
@@ -35,6 +47,7 @@ export default function SagLogs() {
     
     loadLogs();
     loadStats();
+    loadCleanupStats();
   }, [user, filters]);
 
   const loadLogs = async () => {
@@ -42,6 +55,16 @@ export default function SagLogs() {
       setLoading(true);
       const response = await sagIntegrationService.getLogs(filters);
       setLogs(response.data);
+      
+      // Actualizar información de paginación
+      if (response.pagination) {
+        setPagination({
+          currentPage: response.pagination.page,
+          totalPages: response.pagination.pages,
+          totalItems: response.pagination.total,
+          itemsPerPage: response.pagination.limit
+        });
+      }
     } catch (error) {
       toast.error('Error cargando logs de integración SAG');
       console.error('Error:', error);
@@ -76,12 +99,74 @@ export default function SagLogs() {
 
   const handleViewDetail = async (log) => {
     try {
-      const response = await sagIntegrationService.getLogDetail(log.id);
-      setSelectedLog(response.data);
+      console.log('🔍 Abriendo detalle del log:', log);
+      // Usar directamente los datos del log en lugar de hacer una nueva petición
+      setSelectedLog(log);
       setShowDetail(true);
     } catch (error) {
       toast.error('Error cargando detalle del log');
       console.error('Error:', error);
+    }
+  };
+
+  const handlePageChange = (newPage) => {
+    setFilters({ ...filters, page: newPage });
+  };
+
+  const handlePreviousPage = () => {
+    if (pagination.currentPage > 1) {
+      handlePageChange(pagination.currentPage - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (pagination.currentPage < pagination.totalPages) {
+      handlePageChange(pagination.currentPage + 1);
+    }
+  };
+
+  const generatePageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+    const startPage = Math.max(1, pagination.currentPage - Math.floor(maxVisiblePages / 2));
+    const endPage = Math.min(pagination.totalPages, startPage + maxVisiblePages - 1);
+
+    for (let i = startPage; i <= endPage; i++) {
+      pages.push(i);
+    }
+    return pages;
+  };
+
+  const loadCleanupStats = async () => {
+    try {
+      const response = await cleanupService.getStats();
+      setCleanupStats(response.data);
+    } catch (error) {
+      console.error('Error cargando estadísticas de limpieza:', error);
+    }
+  };
+
+  const handlePerformCleanup = async () => {
+    if (!confirm('¿Estás seguro de que quieres ejecutar la limpieza manual? Esto eliminará logs antiguos (más de 2 meses).')) {
+      return;
+    }
+
+    try {
+      setCleanupLoading(true);
+      const response = await cleanupService.performCleanup();
+      
+      if (response.success) {
+        toast.success(`Limpieza completada: ${response.data.deletedRecords} registros y ${response.data.deletedFiles} archivos eliminados`);
+        loadCleanupStats();
+        loadLogs(); // Recargar logs para mostrar cambios
+      } else {
+        toast.error('Error ejecutando limpieza: ' + response.message);
+      }
+    } catch (error) {
+      toast.error('Error ejecutando limpieza');
+      console.error('Error:', error);
+    } finally {
+      setCleanupLoading(false);
     }
   };
 
@@ -113,13 +198,22 @@ export default function SagLogs() {
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleString('es-ES', {
+    if (!dateString) return 'N/A';
+    
+    const date = new Date(dateString);
+    
+    // Ajustar a zona horaria de Colombia (UTC-5)
+    const colombiaTime = new Date(date.getTime() - (5 * 60 * 60 * 1000));
+    
+    return colombiaTime.toLocaleString('es-CO', {
+      timeZone: 'America/Bogota',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-      second: '2-digit'
+      second: '2-digit',
+      hour12: false
     });
   };
 
@@ -139,8 +233,18 @@ export default function SagLogs() {
     <div className="fade-in">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-[#00312D] mb-2">Logs de Integración SAG</h1>
-        <p className="text-gray-600 text-lg">Monitoreo y gestión de sincronizaciones con el sistema SAG</p>
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-[#00312D] mb-2">Logs de Integración SAG</h1>
+            <p className="text-gray-600 text-lg">Monitoreo y gestión de sincronizaciones con el sistema SAG</p>
+          </div>
+          <button
+            onClick={() => setShowCleanupPanel(!showCleanupPanel)}
+            className="bg-orange-600 text-white px-4 py-2 rounded-md hover:bg-orange-700 transition-colors text-sm"
+          >
+            {showCleanupPanel ? 'Ocultar' : 'Mostrar'} Panel de Limpieza
+          </button>
+        </div>
       </div>
 
       {/* Estadísticas */}
@@ -214,10 +318,98 @@ export default function SagLogs() {
         </div>
       )}
 
+      {/* Panel de Limpieza */}
+      {showCleanupPanel && (
+        <div className="bg-white shadow rounded-lg mb-8">
+          <div className="px-6 py-4 border-b border-gray-200">
+            <h3 className="text-lg font-medium text-gray-900">Panel de Administración - Limpieza de Logs</h3>
+            <p className="text-sm text-gray-500 mt-1">
+              Gestión automática de logs antiguos (más de 2 meses)
+            </p>
+          </div>
+          <div className="px-6 py-4">
+            {cleanupStats ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div className="bg-blue-50 p-4 rounded-lg">
+                  <div className="flex items-center">
+                    <div className="flex-shrink-0">
+                      <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                        <span className="text-blue-600 font-semibold text-sm">📊</span>
+                      </div>
+                    </div>
+                    <div className="ml-3">
+                      <p className="text-sm font-medium text-blue-900">Total de Logs</p>
+                      <p className="text-2xl font-bold text-blue-600">{cleanupStats.total_logs}</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="bg-orange-50 p-4 rounded-lg">
+                  <div className="flex items-center">
+                    <div className="flex-shrink-0">
+                      <div className="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center">
+                        <span className="text-orange-600 font-semibold text-sm">🗑️</span>
+                      </div>
+                    </div>
+                    <div className="ml-3">
+                      <p className="text-sm font-medium text-orange-900">Logs Antiguos</p>
+                      <p className="text-2xl font-bold text-orange-600">{cleanupStats.old_logs}</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="bg-green-50 p-4 rounded-lg">
+                  <div className="flex items-center">
+                    <div className="flex-shrink-0">
+                      <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                        <span className="text-green-600 font-semibold text-sm">✅</span>
+                      </div>
+                    </div>
+                    <div className="ml-3">
+                      <p className="text-sm font-medium text-green-900">Logs Recientes</p>
+                      <p className="text-2xl font-bold text-green-600">{cleanupStats.recent_logs}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-4">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-600 mx-auto"></div>
+                <p className="text-gray-500 mt-2">Cargando estadísticas...</p>
+              </div>
+            )}
+            
+            <div className="flex justify-between items-center">
+              <div className="text-sm text-gray-600">
+                <p><strong>Política de retención:</strong> 2 meses (60 días)</p>
+                <p><strong>Limpieza automática:</strong> Diaria a las 2:00 AM</p>
+                {cleanupStats && (
+                  <p><strong>Log más antiguo:</strong> {new Date(cleanupStats.oldest_log).toLocaleDateString()}</p>
+                )}
+              </div>
+              <button
+                onClick={handlePerformCleanup}
+                disabled={cleanupLoading || !cleanupStats || cleanupStats.old_logs === 0}
+                className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {cleanupLoading ? (
+                  <div className="flex items-center">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                    Limpiando...
+                  </div>
+                ) : (
+                  `Ejecutar Limpieza Manual (${cleanupStats?.old_logs || 0})`
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Filtros */}
       <div className="bg-white shadow rounded-lg p-6 mb-8">
         <h3 className="text-lg font-medium text-gray-900 mb-4">Filtros</h3>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
             <select
@@ -229,6 +421,19 @@ export default function SagLogs() {
               <option value="exitoso">Exitoso</option>
               <option value="fallido">Fallido</option>
               <option value="pendiente">Pendiente</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Operación</label>
+            <select
+              value={filters.operation}
+              onChange={(e) => setFilters({ ...filters, operation: e.target.value, page: 1 })}
+              className="w-full rounded-md border-gray-300 shadow-sm focus:border-lime-500 focus:ring-lime-500"
+            >
+              <option value="">Todas</option>
+              <option value="crear_cliente">Crear Cliente</option>
+              <option value="editar_cliente">Editar Cliente</option>
             </select>
           </div>
 
@@ -254,7 +459,7 @@ export default function SagLogs() {
 
           <div className="flex items-end">
             <button
-              onClick={() => setFilters({ status: '', startDate: '', endDate: '', page: 1, limit: 50 })}
+              onClick={() => setFilters({ status: '', startDate: '', endDate: '', operation: '', page: 1, limit: 10 })}
               className="w-full bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 transition-colors"
             >
               Limpiar Filtros
@@ -344,82 +549,292 @@ export default function SagLogs() {
         )}
       </div>
 
-      {/* Modal de Detalle */}
-      {showDetail && selectedLog && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
-            <div className="mt-3">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-medium text-gray-900">Detalle de Integración SAG</h3>
+      {/* Controles de Paginación */}
+      {pagination.totalPages > 1 && (
+        <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
+          <div className="flex-1 flex justify-between sm:hidden">
+            <button
+              onClick={handlePreviousPage}
+              disabled={pagination.currentPage === 1}
+              className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Anterior
+            </button>
+            <button
+              onClick={handleNextPage}
+              disabled={pagination.currentPage === pagination.totalPages}
+              className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Siguiente
+            </button>
+          </div>
+          <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm text-gray-700">
+                Mostrando{' '}
+                <span className="font-medium">
+                  {Math.min((pagination.currentPage - 1) * pagination.itemsPerPage + 1, pagination.totalItems)}
+                </span>{' '}
+                a{' '}
+                <span className="font-medium">
+                  {Math.min(pagination.currentPage * pagination.itemsPerPage, pagination.totalItems)}
+                </span>{' '}
+                de{' '}
+                <span className="font-medium">{pagination.totalItems}</span>{' '}
+                integraciones
+              </p>
+            </div>
+            <div>
+              <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
                 <button
-                  onClick={() => setShowDetail(false)}
-                  className="text-gray-400 hover:text-gray-600"
+                  onClick={handlePreviousPage}
+                  disabled={pagination.currentPage === 1}
+                  className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <span className="sr-only">Cerrar</span>
-                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  <span className="sr-only">Anterior</span>
+                  <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
                   </svg>
                 </button>
+                
+                {generatePageNumbers().map((pageNumber) => (
+                  <button
+                    key={pageNumber}
+                    onClick={() => handlePageChange(pageNumber)}
+                    className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
+                      pageNumber === pagination.currentPage
+                        ? 'z-10 bg-lime-50 border-lime-500 text-lime-600'
+                        : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
+                    }`}
+                  >
+                    {pageNumber}
+                  </button>
+                ))}
+                
+                <button
+                  onClick={handleNextPage}
+                  disabled={pagination.currentPage === pagination.totalPages}
+                  className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span className="sr-only">Siguiente</span>
+                  <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              </nav>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Detalle */}
+      {showDetail && selectedLog && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+            {/* Header */}
+            <div className="flex items-center justify-between p-6 border-b border-gray-200">
+              <div className="flex items-center space-x-3">
+                {getStatusIcon(selectedLog.sag_status)}
+                <div>
+                  <h2 className="text-xl font-semibold text-gray-900">
+                    Detalle de Integración SAG
+                  </h2>
+                  <p className="text-sm text-gray-500">
+                    ID: {selectedLog.id} • {formatDate(selectedLog.timestamp)}
+                  </p>
+                </div>
               </div>
-              
-              <div className="space-y-4 max-h-96 overflow-y-auto">
-                <div className="bg-gray-50 p-4 rounded-lg">
-                  <h4 className="font-medium text-gray-900 mb-2">Información General</h4>
-                  <dl className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+              <button
+                onClick={() => setShowDetail(false)}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <FiX className="h-6 w-6" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-6">
+                {/* Información General */}
+                <div className="bg-white border border-gray-200 rounded-lg p-6">
+                  <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
+                    <FiUser className="h-5 w-5 mr-2 text-gray-400" />
+                    Información General
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div>
-                      <dt className="font-medium text-gray-500">Cliente:</dt>
-                      <dd className="text-gray-900">{selectedLog.client_name}</dd>
+                      <dt className="text-sm font-medium text-gray-500">Cliente</dt>
+                      <dd className="mt-1 text-sm text-gray-900">
+                        {selectedLog.client_name || `ID: ${selectedLog.client_id}`}
+                      </dd>
                     </div>
                     <div>
-                      <dt className="font-medium text-gray-500">Usuario:</dt>
-                      <dd className="text-gray-900">{selectedLog.user_name}</dd>
+                      <dt className="text-sm font-medium text-gray-500">Usuario</dt>
+                      <dd className="mt-1 text-sm text-gray-900">{selectedLog.user_name}</dd>
                     </div>
                     <div>
-                      <dt className="font-medium text-gray-500">Estado:</dt>
-                      <dd>
+                      <dt className="text-sm font-medium text-gray-500">Email Usuario</dt>
+                      <dd className="mt-1 text-sm text-gray-900">{selectedLog.user_email}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">Operación</dt>
+                      <dd className="mt-1 text-sm text-gray-900 capitalize">
+                        {selectedLog.operation_type?.replace('_', ' ')}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">Estado</dt>
+                      <dd className="mt-1">
                         <span className={getStatusBadge(selectedLog.sag_status)}>
                           {selectedLog.sag_status}
                         </span>
                       </dd>
                     </div>
                     <div>
-                      <dt className="font-medium text-gray-500">Tiempo de Respuesta:</dt>
-                      <dd className="text-gray-900">{selectedLog.response_time_ms}ms</dd>
+                      <dt className="text-sm font-medium text-gray-500">Tiempo de Respuesta</dt>
+                      <dd className="mt-1 text-sm text-gray-900">
+                        {selectedLog.response_time_ms}ms
+                      </dd>
                     </div>
-                  </dl>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">Reintentos</dt>
+                      <dd className="mt-1 text-sm text-gray-900">
+                        {selectedLog.retry_count || 0}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">IP del Usuario</dt>
+                      <dd className="mt-1 text-sm text-gray-900">
+                        {selectedLog.user_ip || 'N/A'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-gray-500">Archivo JSON</dt>
+                      <dd className="mt-1 text-sm text-gray-900 break-all">
+                        {selectedLog.json_file_path ? (
+                          <span className="font-mono text-xs bg-gray-100 px-2 py-1 rounded">
+                            {selectedLog.json_file_path.split('/').pop()}
+                          </span>
+                        ) : 'N/A'}
+                      </dd>
+                    </div>
+                  </div>
                 </div>
 
+                {/* Mensaje SAG */}
                 {selectedLog.sag_message && (
-                  <div className="bg-gray-50 p-4 rounded-lg">
-                    <h4 className="font-medium text-gray-900 mb-2">Mensaje SAG</h4>
-                    <p className="text-sm text-gray-700">{selectedLog.sag_message}</p>
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
+                    <h3 className="text-lg font-medium text-blue-900 mb-3 flex items-center">
+                      <FiMessageSquare className="h-5 w-5 mr-2" />
+                      Mensaje SAG
+                    </h3>
+                    <p className="text-sm text-blue-800 bg-white p-3 rounded border">
+                      {selectedLog.sag_message}
+                    </p>
                   </div>
                 )}
 
+                {/* Detalles del Error */}
                 {selectedLog.error_details && (
-                  <div className="bg-red-50 p-4 rounded-lg">
-                    <h4 className="font-medium text-red-900 mb-2">Detalles del Error</h4>
-                    <p className="text-sm text-red-700">{selectedLog.error_details}</p>
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+                    <h3 className="text-lg font-medium text-red-900 mb-3 flex items-center">
+                      <FiX className="h-5 w-5 mr-2" />
+                      Detalles del Error
+                    </h3>
+                    <div className="bg-white p-3 rounded border">
+                      <p className="text-sm text-red-800 font-mono">
+                        {selectedLog.error_details}
+                      </p>
+                    </div>
                   </div>
                 )}
 
-                {selectedLog.request_xml && (
-                  <div className="bg-gray-50 p-4 rounded-lg">
-                    <h4 className="font-medium text-gray-900 mb-2">XML Enviado</h4>
-                    <pre className="text-xs text-gray-700 bg-white p-2 rounded border overflow-x-auto">
-                      {selectedLog.request_xml}
-                    </pre>
+                {/* XML Enviado */}
+                {selectedLog.request_xml && selectedLog.request_xml.trim() !== '' ? (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
+                    <h3 className="text-lg font-medium text-blue-900 mb-3 flex items-center">
+                      <FiFileText className="h-5 w-5 mr-2" />
+                      XML Enviado a SAG
+                    </h3>
+                    <div className="bg-white p-4 rounded border overflow-x-auto max-h-96">
+                      <pre className="text-xs text-gray-700 whitespace-pre-wrap font-mono">
+                        {selectedLog.request_xml}
+                      </pre>
+                    </div>
+                    <div className="mt-2 text-xs text-blue-600">
+                      📤 Este es el XML que se envió al sistema SAG
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
+                    <h3 className="text-lg font-medium text-gray-900 mb-3 flex items-center">
+                      <FiFileText className="h-5 w-5 mr-2" />
+                      XML Enviado a SAG
+                    </h3>
+                    <div className="bg-white p-4 rounded border">
+                      <p className="text-sm text-gray-500 italic">
+                        No se generó XML porque el error ocurrió antes del envío a SAG
+                      </p>
+                    </div>
                   </div>
                 )}
 
-                {selectedLog.response_xml && (
-                  <div className="bg-gray-50 p-4 rounded-lg">
-                    <h4 className="font-medium text-gray-900 mb-2">XML Respuesta</h4>
-                    <pre className="text-xs text-gray-700 bg-white p-2 rounded border overflow-x-auto">
-                      {selectedLog.response_xml}
-                    </pre>
+                {/* XML Respuesta */}
+                {selectedLog.response_xml && selectedLog.response_xml.trim() !== '' ? (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-6">
+                    <h3 className="text-lg font-medium text-green-900 mb-3 flex items-center">
+                      <FiFileText className="h-5 w-5 mr-2" />
+                      XML Respuesta de SAG
+                    </h3>
+                    <div className="bg-white p-4 rounded border overflow-x-auto max-h-96">
+                      <pre className="text-xs text-gray-700 whitespace-pre-wrap font-mono">
+                        {selectedLog.response_xml}
+                      </pre>
+                    </div>
+                    <div className="mt-2 text-xs text-green-600">
+                      📥 Esta es la respuesta XML que devolvió el sistema SAG
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
+                    <h3 className="text-lg font-medium text-gray-900 mb-3 flex items-center">
+                      <FiFileText className="h-5 w-5 mr-2" />
+                      XML Respuesta de SAG
+                    </h3>
+                    <div className="bg-white p-4 rounded border">
+                      <p className="text-sm text-gray-500 italic">
+                        No se recibió respuesta XML de SAG
+                      </p>
+                    </div>
                   </div>
                 )}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between p-6 border-t border-gray-200 bg-gray-50">
+              <div className="text-sm text-gray-500">
+                Última actualización: {formatDate(selectedLog.updated_at)}
+              </div>
+              <div className="flex space-x-3">
+                {selectedLog.sag_status === 'fallido' && (
+                  <button
+                    onClick={() => {
+                      setShowDetail(false);
+                      handleRetry(selectedLog.id);
+                    }}
+                    className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-lime-600 hover:bg-lime-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-lime-500 transition-colors"
+                  >
+                    <ArrowPathIcon className="h-4 w-4 mr-2" />
+                    Reintentar Integración
+                  </button>
+                )}
+                <button
+                  onClick={() => setShowDetail(false)}
+                  className="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-lime-500 transition-colors"
+                >
+                  Cerrar
+                </button>
               </div>
             </div>
           </div>

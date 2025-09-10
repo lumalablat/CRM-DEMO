@@ -430,7 +430,7 @@ export default function Clientes() {
                 <FiSearch className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
                 <input
                   type="text"
-                  placeholder="Buscar clientes por nombre, email, teléfono, ciudad..."
+                  placeholder="Buscar clientes por nombre, email, teléfono, ciudad, documento..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="input-modern pl-12"
@@ -545,7 +545,7 @@ export default function Clientes() {
                     </td>
                     <td style={{width: '8%'}}>
                       <div className="text-sm text-gray-900 truncate">
-                        {cliente.naturaleza || 'No especificado'}
+                        {cliente.naturaleza === 'N' ? 'Natural' : cliente.naturaleza === 'J' ? 'Jurídica' : cliente.naturaleza || 'No especificado'}
                       </div>
                     </td>
                     <td style={{width: '12%'}}>

@@ -1,5 +1,5 @@
 import express from 'express';
-import { authenticateToken } from '../middleware/auth.js';
+import { authenticate } from '../middleware/auth.js';
 import * as sagController from '../controllers/sagIntegration.controller.js';
 
 const router = express.Router();
@@ -16,12 +16,13 @@ const requireAdmin = (req, res, next) => {
 };
 
 // Rutas públicas (para usuarios autenticados)
-router.post('/integrate-client/:clientId', authenticateToken, sagController.integrateNewClient);
+router.post('/integrate-client/:clientId', authenticate, sagController.integrateNewClient);
 
 // Rutas de administración (solo admins)
-router.get('/logs', authenticateToken, requireAdmin, sagController.getLogs);
-router.get('/logs/:logId', authenticateToken, requireAdmin, sagController.getLogDetail);
-router.post('/logs/:logId/retry', authenticateToken, requireAdmin, sagController.retryIntegration);
-router.get('/stats', authenticateToken, requireAdmin, sagController.getStats);
+router.get('/logs', authenticate, requireAdmin, sagController.getLogs);
+router.get('/logs/:logId', authenticate, requireAdmin, sagController.getLogDetail);
+router.post('/logs/:logId/retry', authenticate, requireAdmin, sagController.retryIntegration);
+router.get('/stats', authenticate, requireAdmin, sagController.getStats);
+router.get('/status', authenticate, requireAdmin, sagController.checkSagServerStatus);
 
 export default router;

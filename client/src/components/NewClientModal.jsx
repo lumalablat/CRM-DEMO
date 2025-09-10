@@ -20,7 +20,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
     ciudad: '',
     direccion: '',
     naturaleza: '',
-    tipo_tercero: '',
+    tipo_documento: '',
     documento: '',
     digito_verificacion: '',
     telefono_principal: '',
@@ -34,6 +34,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
     es_retenedor_fuente: '',
     retencion_fuente: '',
     responsabilidad_fiscal: '',
+    iva: '',
     
     // Datos Comerciales
     actividad_comercial: ''
@@ -48,7 +49,8 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
     origins: [],
     tiposRetencion: [],
     tiposRespFiscal: [],
-    costCenters: []
+    costCenters: [],
+    actividadesComerciales: []
   });
 
   const [errors, setErrors] = useState({});
@@ -69,7 +71,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         ciudad: '',
         direccion: '',
         naturaleza: '',
-        tipo_tercero: '',
+        tipo_documento: '',
         documento: '',
         digito_verificacion: '',
         telefono_principal: '',
@@ -81,6 +83,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         es_retenedor_fuente: '',
         retencion_fuente: '',
         responsabilidad_fiscal: '',
+        iva: '',
         actividad_comercial: ''
       });
       setActiveTab(1);
@@ -91,27 +94,41 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
   // Cargar opciones para dropdowns
   const loadDropdownOptions = async () => {
     try {
-      const [countries, documentsTypes, origins, tiposRetencion, tiposRespFiscal, costCenters] = await Promise.all([
+      const [countries, documentsTypes, origins, tiposRetencion, tiposRespFiscal, costCenters, actividadesComerciales] = await Promise.all([
         clientService.getCountries(),
         clientService.getDocumentsTypes(),
         clientService.getOrigins(),
         clientService.getTiposRetencion(),
         clientService.getTiposRespFiscal(),
-        clientService.getCostCenters()
+        clientService.getCostCenters(),
+        clientService.getActividadesComerciales()
       ]);
 
       setDropdownOptions({
-        countries: countries.data || [],
-        documentsTypes: documentsTypes.data || [],
-        origins: origins.data || [],
-        tiposRetencion: tiposRetencion.data || [],
-        tiposRespFiscal: tiposRespFiscal.data || [],
-        costCenters: costCenters.data || [],
+        countries: countries?.data || [],
+        documentsTypes: documentsTypes?.data || [],
+        origins: origins?.data || [],
+        tiposRetencion: tiposRetencion?.data || [],
+        tiposRespFiscal: tiposRespFiscal?.data || [],
+        costCenters: costCenters?.data || [],
+        actividadesComerciales: actividadesComerciales?.data || [],
         departments: [],
         cities: []
       });
     } catch (error) {
       console.error('Error loading dropdown options:', error);
+      // En caso de error, asegurar que todos los arrays estén inicializados
+      setDropdownOptions({
+        countries: [],
+        documentsTypes: [],
+        origins: [],
+        tiposRetencion: [],
+        tiposRespFiscal: [],
+        costCenters: [],
+        actividadesComerciales: [],
+        departments: [],
+        cities: []
+      });
     }
   };
 
@@ -200,7 +217,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
     }
     
     // Validación automática para retencion_fuente
-    if (field === 'es_retenedor_fuente' && value === '0') {
+    if (field === 'es_retenedor_fuente' && value === 'N') {
       // Si selecciona "No" en es_retenedor_fuente, asignar automáticamente tipos_retencion.id=1
       setFormData(prev => ({
         ...prev,
@@ -400,8 +417,8 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
           >
             <option value="">Seleccionar naturaleza</option>
-            <option value="natural">Natural</option>
-            <option value="juridica">Jurídica</option>
+            <option value="N">Natural</option>
+            <option value="J">Jurídica</option>
           </select>
         </div>
       </div>
@@ -485,12 +502,12 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
             Tipo Documento
           </label>
           <select
-            value={formData.tipo_tercero}
-            onChange={(e) => handleInputChange('tipo_tercero', e.target.value)}
+            value={formData.tipo_documento}
+            onChange={(e) => handleInputChange('tipo_documento', e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
           >
             <option value="">Seleccionar tipo</option>
-            {formData.naturaleza === 'juridica' ? (
+            {formData.naturaleza === 'J' ? (
               dropdownOptions.documentsTypes
                 .filter(type => type.tipo.toUpperCase().includes('NIT'))
                 .map(type => (
@@ -646,13 +663,13 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
             Es Retenedor Fuente
           </label>
           <select
-            value={formData.es_retenedor_fuente !== null && formData.es_retenedor_fuente !== undefined ? formData.es_retenedor_fuente.toString() : ''}
+            value={formData.es_retenedor_fuente}
             onChange={(e) => handleInputChange('es_retenedor_fuente', e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
           >
             <option value="">Seleccionar</option>
-            <option value="1">Sí</option>
-            <option value="0">No</option>
+            <option value="S">Sí</option>
+            <option value="N">No</option>
           </select>
         </div>
         
@@ -675,22 +692,39 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         </div>
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Responsabilidad Fiscal
-        </label>
-        <select
-          value={formData.responsabilidad_fiscal}
-          onChange={(e) => handleInputChange('responsabilidad_fiscal', e.target.value)}
-          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
-        >
-          <option value="">Seleccionar responsabilidad</option>
-          {dropdownOptions.tiposRespFiscal.map(tipo => (
-            <option key={tipo.id} value={tipo.id}>
-              {tipo.tipo}
-            </option>
-          ))}
-        </select>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Responsabilidad Fiscal
+          </label>
+          <select
+            value={formData.responsabilidad_fiscal}
+            onChange={(e) => handleInputChange('responsabilidad_fiscal', e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
+          >
+            <option value="">Seleccionar responsabilidad</option>
+            {dropdownOptions.tiposRespFiscal.map(tipo => (
+              <option key={tipo.id} value={tipo.id}>
+                {tipo.tipo}
+              </option>
+            ))}
+          </select>
+        </div>
+        
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            IVA
+          </label>
+          <select
+            value={formData.iva}
+            onChange={(e) => handleInputChange('iva', e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
+          >
+            <option value="">Seleccionar</option>
+            <option value="S">Sí</option>
+            <option value="N">No</option>
+          </select>
+        </div>
       </div>
     </div>
   );
@@ -708,9 +742,9 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
           className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
         >
           <option value="">Seleccionar actividad</option>
-          {dropdownOptions.costCenters.map(center => (
-            <option key={center.id} value={center.id}>
-              {center.nombre}
+          {dropdownOptions.actividadesComerciales && Array.isArray(dropdownOptions.actividadesComerciales) && dropdownOptions.actividadesComerciales.map(actividad => (
+            <option key={actividad.id} value={actividad.id}>
+              {actividad.tipo}
             </option>
           ))}
         </select>

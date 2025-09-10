@@ -9,7 +9,7 @@ const getBaseURL = () => {
   
   // En desarrollo, usar localhost
   if (import.meta.env.DEV) {
-    return 'http://localhost:3001/api';
+    return 'http://localhost:3000/api';
   }
   
   // Fallback para producción si no hay variable de entorno
@@ -74,7 +74,8 @@ export const clientService = {
   getOrigins: () => api.get('/clients/origins'),
   getTiposRetencion: () => api.get('/clients/tipos-retencion'),
   getTiposRespFiscal: () => api.get('/clients/tipos-resp-fiscal'),
-  getCostCenters: () => api.get('/clients/cost-centers')
+  getCostCenters: () => api.get('/clients/cost-centers'),
+  getActividadesComerciales: () => api.get('/clients/actividades-comerciales')
 };
 
 export { api };

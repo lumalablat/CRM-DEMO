@@ -57,13 +57,14 @@ function buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza, est
     const params = [];
     const searchParams = [];
     
-  // Búsqueda global - limitada a Cliente, Correo, Ciudad y Teléfono
+  // Búsqueda global - incluye Cliente, Correo, Ciudad, Teléfono y Documento
     if (search && search.trim()) {
       const searchTerm = search.trim().toLowerCase();
       baseWhereClause += ` AND (
         LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(clients.nombre, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ? OR 
         LOWER(clients.email) LIKE ? OR 
         LOWER(clients.telefono_principal) LIKE ? OR 
+        CAST(clients.documento AS CHAR) LIKE ? OR 
       LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(cities.name, 'á', 'a'), 'é', 'e'), 'í', 'i'), 'ó', 'o'), 'ú', 'u')) LIKE ?
     )`;
     
@@ -71,7 +72,7 @@ function buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza, est
         .replace(/á/g, 'a').replace(/é/g, 'e').replace(/í/g, 'i')
         .replace(/ó/g, 'o').replace(/ú/g, 'u').replace(/ñ/g, 'n');
       
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
         searchParams.push(`%${normalizedSearchTerm}%`);
       }
       params.push(...searchParams);
@@ -289,20 +290,44 @@ export async function createClient(req, res) {
     
     // CORRECCIONES DE GUARDADO:
     
-    // 1. Campo naturaleza: Guardar con primera letra mayúscula
-    if (clientData.naturaleza) {
-      clientData.naturaleza = clientData.naturaleza.charAt(0).toUpperCase() + clientData.naturaleza.slice(1).toLowerCase();
-    }
+    // 1. Campo naturaleza: Ya viene como 'N' o 'J' desde el frontend
+    // (No necesita conversión)
     
     // 2. Campo digito_verificacion: Si está vacío, guardar como NULL
     if (clientData.digito_verificacion === '' || clientData.digito_verificacion === undefined) {
       clientData.digito_verificacion = null;
     }
     
-    // 3. Campo tipo_tercero: Guardar directamente el documents_types.id
-    // (El frontend envía el ID, lo guardamos tal como viene)
+    // 3. Campo tipo_documento: Obtener el tipo desde documents_types
+    if (clientData.tipo_documento) {
+      const [docType] = await query('SELECT tipo FROM documents_types WHERE id = ?', [clientData.tipo_documento]);
+      if (docType) {
+        clientData.tipo_documento = docType.tipo;
+      }
+    }
     
-    // 4. Campos de auditoría: Obtener usuario logueado del token
+    // 4. Campo tipo_tercero: Lógica basada en naturaleza
+    if (clientData.naturaleza === 'J') {
+      clientData.tipo_tercero = 'N';
+    } else if (clientData.naturaleza === 'N') {
+      clientData.tipo_tercero = 'C';
+    }
+    
+    // 5. Campo es_retenedor_fuente: Ya viene como 'S' o 'N' desde el frontend
+    // (No necesita conversión)
+    
+    // 6. Campo iva: Ya viene como 'S' o 'N' desde el frontend
+    // (No necesita conversión)
+    
+    // 7. Campo origen: Obtener el tipo desde origin
+    if (clientData.origen) {
+      const [originData] = await query('SELECT tipo FROM origin WHERE id = ?', [clientData.origen]);
+      if (originData) {
+        clientData.origen = originData.tipo;
+      }
+    }
+    
+    // 8. Campos de auditoría: Obtener usuario logueado del token
     if (req.user && req.user.id) {
       clientData.created_by = req.user.id;
       clientData.updated_by = req.user.id;
@@ -411,20 +436,44 @@ export async function updateClient(req, res) {
     
     // CORRECCIONES DE GUARDADO:
     
-    // 1. Campo naturaleza: Guardar con primera letra mayúscula
-    if (clientData.naturaleza) {
-      clientData.naturaleza = clientData.naturaleza.charAt(0).toUpperCase() + clientData.naturaleza.slice(1).toLowerCase();
-    }
+    // 1. Campo naturaleza: Ya viene como 'N' o 'J' desde el frontend
+    // (No necesita conversión)
     
     // 2. Campo digito_verificacion: Si está vacío, guardar como NULL
     if (clientData.digito_verificacion === '' || clientData.digito_verificacion === undefined) {
       clientData.digito_verificacion = null;
     }
     
-    // 3. Campo tipo_tercero: Guardar directamente el documents_types.id
-    // (El frontend envía el ID, lo guardamos tal como viene)
+    // 3. Campo tipo_documento: Obtener el tipo desde documents_types
+    if (clientData.tipo_documento) {
+      const [docType] = await query('SELECT tipo FROM documents_types WHERE id = ?', [clientData.tipo_documento]);
+      if (docType) {
+        clientData.tipo_documento = docType.tipo;
+      }
+    }
     
-    // 4. Campos de auditoría: Obtener usuario logueado del token
+    // 4. Campo tipo_tercero: Lógica basada en naturaleza
+    if (clientData.naturaleza === 'J') {
+      clientData.tipo_tercero = 'N';
+    } else if (clientData.naturaleza === 'N') {
+      clientData.tipo_tercero = 'C';
+    }
+    
+    // 5. Campo es_retenedor_fuente: Ya viene como 'S' o 'N' desde el frontend
+    // (No necesita conversión)
+    
+    // 6. Campo iva: Ya viene como 'S' o 'N' desde el frontend
+    // (No necesita conversión)
+    
+    // 7. Campo origen: Obtener el tipo desde origin
+    if (clientData.origen) {
+      const [originData] = await query('SELECT tipo FROM origin WHERE id = ?', [clientData.origen]);
+      if (originData) {
+        clientData.origen = originData.tipo;
+      }
+    }
+    
+    // 8. Campos de auditoría: Obtener usuario logueado del token
     if (req.user && req.user.id) {
       clientData.updated_by = req.user.id;
     }
@@ -773,8 +822,9 @@ export async function getDocumentsTypes(req, res) {
 export async function getOrigins(req, res) {
   try {
     const origins = await query(`
-      SELECT id, origen 
+      SELECT id, tipo, origen 
       FROM origin 
+      WHERE deleted_at IS NULL OR deleted_at = ''
       ORDER BY origen ASC
     `);
     res.json(origins);
@@ -826,6 +876,20 @@ export async function getCostCenters(req, res) {
   } catch (error) {
     console.error('Error fetching cost centers:', error);
     res.status(500).json({ message: 'Error al obtener centros de costo' });
+  }
+}
+
+export async function getActividadesComerciales(req, res) {
+  try {
+    console.log('💼 Getting actividades comerciales...');
+    
+    const rows = await query('SELECT * FROM act_comerciales_clientes ORDER BY tipo');
+    
+    console.log('💼 Actividades comerciales result:', rows);
+    res.json(rows);
+  } catch (error) {
+    console.error('Error getting actividades comerciales:', error);
+    res.status(500).json({ message: 'Error al obtener actividades comerciales' });
   }
 }
 

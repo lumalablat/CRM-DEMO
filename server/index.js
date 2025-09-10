@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { errorHandler } from './middleware/errorHandler.js';
 import apiRoutes from './routes/index.js';
+import cleanupScheduler from './scheduler/cleanupScheduler.js';
 
 dotenv.config();
 
@@ -30,5 +31,10 @@ app.get('*', (req, res) => {
 
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on http://localhost:${PORT}`);
+  
+  // Iniciar programador de limpieza automática
+  cleanupScheduler.start();
+});

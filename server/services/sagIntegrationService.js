@@ -9,17 +9,60 @@ const __dirname = path.dirname(__filename);
 
 // Configuración SAG
 const SAG_CONFIG = {
-  server: 'data14.sagerp.co',
-  port: 54106,
-  database: 'GRUPOFOKUSS-INVENTARIO-FL',
-  username: 'GRUPOFOKUSS-API-SAG',
-  password: 'Upm-274-Ytz-2378'
+  url: 'http://wssagpya.azurewebsites.net/ServiceSagWeb.svc/soap',
+  token: '43db56dd-dbdf-45f3-91c3-3eafc60ed3c7'
 };
 
 export class SagIntegrationService {
   constructor() {
     this.logsDir = path.join(__dirname, '../../logs/sag_integration');
     this.ensureLogsDirectory();
+  }
+
+  async checkSagServerStatus() {
+    const sagUrl = SAG_CONFIG.url;
+    
+    try {
+      console.log(`🔍 Verificando estado del servidor SAG: ${sagUrl}`);
+      
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 segundos timeout
+      
+      const response = await fetch(sagUrl, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'CRM-Sistema-HealthCheck'
+        }
+      });
+      
+      clearTimeout(timeoutId);
+      
+      return {
+        available: true,
+        status: response.status,
+        message: 'Servidor SAG disponible'
+      };
+    } catch (error) {
+      let message = 'Servidor SAG no disponible';
+      
+      if (error.name === 'AbortError') {
+        message = 'Timeout - Servidor SAG no responde';
+      } else if (error.code === 'ENOTFOUND') {
+        message = 'Servidor SAG no encontrado (DNS)';
+      } else if (error.code === 'ECONNREFUSED') {
+        message = 'Conexión rechazada - Servidor SAG puede estar caído';
+      } else if (error.code === 'ETIMEDOUT') {
+        message = 'Timeout de conexión - Servidor SAG no responde';
+      }
+      
+      return {
+        available: false,
+        error: error.message,
+        code: error.code,
+        message: message
+      };
+    }
   }
 
   ensureLogsDirectory() {
@@ -42,17 +85,17 @@ export class SagIntegrationService {
       const clientQuery = `
         SELECT 
           c.*,
-          ac.actividad as actividad_comercial_nombre,
+          ac.tipo as actividad_comercial_nombre,
           fp.forma_pago as forma_pago_nombre,
           ci.name as ciudad_nombre
         FROM clients c
-        LEFT JOIN actividades_comerciales ac ON c.actividad_comercial = ac.id
+        LEFT JOIN act_comerciales_clientes ac ON c.actividad_comercial = ac.id
         LEFT JOIN formas_pagos fp ON c.forma_pago = fp.id
         LEFT JOIN cities ci ON c.ciudad = ci.dane_code
         WHERE c.id = ?
       `;
       
-      const [rows] = await query(clientQuery, [clientId]);
+      const rows = await query(clientQuery, [clientId]);
       return rows[0] || null;
     } catch (error) {
       console.error('Error obteniendo datos del cliente:', error);
@@ -61,63 +104,113 @@ export class SagIntegrationService {
   }
 
   buildSagXml(clientData) {
-    // Lógica condicional para RUT
-    const rut = clientData.naturaleza === 'S' ? clientData.documento : '';
+    // Mapear datos del cliente a la estructura requerida por SAG
+    const naturaleza = clientData.naturaleza === 'S' ? 'N' : 'J'; // S=Natural, N=Jurídica
+    const tipoDocumento = this.mapTipoDocumento(clientData.tipo_documento);
+    const tipoTercero = clientData.es_retenedor_fuente ? 'C' : 'S'; // C=Contribuyente, S=Sin responsabilidad
     
-    const xml = `<?xml version="1.0" encoding="utf-8"?>
-<soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
-               xmlns:xsd="http://www.w3.org/2001/XMLSchema" 
-               xmlns:soap="http://schemas.xmlsoap.org/soap/">
-  <soap:Body>
-    <CrearCliente xmlns="http://tempuri.org/">
-      <servidor>${SAG_CONFIG.server}</servidor>
-      <puerto>${SAG_CONFIG.port}</puerto>
-      <baseDatos>${SAG_CONFIG.database}</baseDatos>
-      <usuario>${SAG_CONFIG.username}</usuario>
-      <contrasena>${SAG_CONFIG.password}</contrasena>
-      <codigoCliente>${clientData.documento}</codigoCliente>
-      <nombreCliente>${clientData.full_name || clientData.nombre}</nombreCliente>
-      <actividadComercial>${clientData.actividad_comercial_nombre || ''}</actividadComercial>
-      <codigoDaneCiudad>${clientData.ciudad_nombre || ''}</codigoDaneCiudad>
-      <direccion>${clientData.direccion || ''}</direccion>
-      <telefono>${clientData.telefono || ''}</telefono>
-      <email>${clientData.email || ''}</email>
-      <formaPago>${clientData.forma_pago_nombre || ''}</formaPago>
-      <retenedor>${clientData.es_retenedor_fuente ? 'S' : 'N'}</retenedor>
-      <iva>${clientData.iva || '0'}</iva>
-      <rut>${rut}</rut>
-      <activoFijo>N</activoFijo>
-      <zona>MEDELLIN Y AREA METROPOLITANA</zona>
-      <activoComercial>S</activoComercial>
-      <activo>S</activo>
-      <tipoCliente>E-COMMERCE</tipoCliente>
-      <comisionVentas>0</comisionVentas>
-      <comisionCobros>0</comisionCobros>
-      <descuento>0</descuento>
-      <descuentoPp>0</descuentoPp>
-      <precioVenta>1</precioVenta>
-    </CrearCliente>
-  </soap:Body>
-</soap:Envelope>`;
+    // Campos opcionales para factura electrónica
+    const generafacelectronica = clientData.email_factura_electronica ? 'S' : 'N';
+    const emailFacElectronica = clientData.email_factura_electronica || '';
+    
+    // Construir XML de cliente según el manual
+    const clientXml = `<clientes>
+  <cliente
+    actividadComercial="${clientData.actividad_comercial_nombre || 'OTROS'}"
+    codigoDaneCiudad="${clientData.ciudad_nombre || 'MEDELLIN'}"
+    naturaleza="${naturaleza}"
+    tipoDocumento="${tipoDocumento}"
+    documento="${clientData.documento}"
+    digitoVerificacion="${clientData.digito_verificacion || ''}"
+    nombre="${clientData.full_name || clientData.nombre || ''}"
+    direccion="${clientData.direccion || ''}"
+    tipoTercero="${tipoTercero}"
+    telefonoPpal="${clientData.telefono_principal || ''}"
+    telefonoAlterno=""
+    email="${clientData.email || ''}"
+    activoFijo="N"
+    formaPago="${clientData.forma_pago_nombre || 'CONTADO'}"
+    zona="MEDELLIN Y AREA METROPOLITANA"
+    retenedor="${clientData.es_retenedor_fuente ? 'S' : 'N'}"
+    iva="${clientData.iva ? 'S' : 'N'}"
+    activoComercial="S"
+    activo="S"
+    comisionVentas="0"
+    comisionCobros="0"
+    descuento="0"
+    descuentoPp="0"
+    precioVenta="1"
+    cupoMaximo="999999999"
+    apellido1="${clientData.primer_apellido || ''}"
+    apellido2="${clientData.segundo_apellido || ''}"
+    nombre1="${clientData.primer_nombre || ''}"
+    nombre2="${clientData.segundo_nombre || ''}"
+    habeasData="${clientData.habeas_data || 'N'}"
+    generafacelectronica="${generafacelectronica}"
+    ${emailFacElectronica ? `emailFacElectronica="${emailFacElectronica}"` : ''}/>
+</clientes>`;
 
-    return xml;
+    // Construir SOAP envelope con el método correcto
+    const soapXml = `<?xml version="1.0" encoding="utf-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" 
+                  xmlns:tem="http://tempuri.org/">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <tem:insercionSag>
+      <tem:a_s_token>${SAG_CONFIG.token}</tem:a_s_token>
+      <tem:a_s_tipo>1</tem:a_s_tipo>
+      <tem:a_s_xml>${this.escapeXml(clientXml)}</tem:a_s_xml>
+    </tem:insercionSag>
+  </soapenv:Body>
+</soapenv:Envelope>`;
+
+    return soapXml;
+  }
+
+  mapTipoDocumento(tipoDocumento) {
+    const mapping = {
+      'CC': 'C',  // Cédula de Ciudadanía
+      'CE': 'E',  // Cédula de Extranjería
+      'NIT': 'A', // NIT
+      'TI': 'T',  // Tarjeta de Identidad
+      'RC': 'R',  // Registro Civil
+      'PA': 'P'   // Pasaporte
+    };
+    return mapping[tipoDocumento] || 'C';
+  }
+
+  escapeXml(xml) {
+    return xml
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   async sendToSag(xml) {
     const startTime = Date.now();
+    const sagUrl = SAG_CONFIG.url;
     
     try {
-      const response = await fetch('http://data14.sagerp.co:54106/WebServiceSAG.asmx', {
+      console.log(`🌐 Intentando conectar a SAG: ${sagUrl}`);
+      console.log(`📝 XML a enviar (primeros 200 caracteres): ${xml.substring(0, 200)}...`);
+      
+      const response = await fetch(sagUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
-          'SOAPAction': 'http://tempuri.org/CrearCliente'
+          'SOAPAction': 'http://tempuri.org/IServiceSagWeb/insercionSag'
         },
-        body: xml
+        body: xml,
+        timeout: 30000 // 30 segundos de timeout
       });
 
       const responseTime = Date.now() - startTime;
+      console.log(`📡 Respuesta SAG recibida en ${responseTime}ms, status: ${response.status}`);
+      
       const responseXml = await response.text();
+      console.log(`📄 Respuesta XML (primeros 200 caracteres): ${responseXml.substring(0, 200)}...`);
 
       return {
         success: response.ok,
@@ -127,9 +220,15 @@ export class SagIntegrationService {
       };
     } catch (error) {
       const responseTime = Date.now() - startTime;
+      console.error(`❌ Error conectando a SAG después de ${responseTime}ms:`, error.message);
+      console.error(`🔍 Tipo de error:`, error.name);
+      console.error(`🔍 Código de error:`, error.code);
+      
       return {
         success: false,
         error: error.message,
+        errorType: error.name,
+        errorCode: error.code,
         responseTime
       };
     }
@@ -137,24 +236,50 @@ export class SagIntegrationService {
 
   parseSagResponse(responseXml) {
     try {
-      // Extraer el resultado del XML SOAP
-      const resultMatch = responseXml.match(/<CrearClienteResult>(.*?)<\/CrearClienteResult>/s);
-      if (!resultMatch) {
-        return { status: 'fallido', message: 'Respuesta XML inválida' };
-      }
-
-      const result = resultMatch[1];
+      console.log('🔍 Parseando respuesta SAG...');
       
-      // Determinar si fue exitoso o fallido
-      if (result.includes('EXITOSO') || result.includes('CREADO')) {
-        return { status: 'exitoso', message: result };
-      } else if (result.includes('FALLIDO') || result.includes('ERROR')) {
-        return { status: 'fallido', message: result };
+      // Buscar el estado en la respuesta XML
+      const estadoMatch = responseXml.match(/<a:s_estado>(.*?)<\/a:s_estado>/s);
+      const mensajeMatch = responseXml.match(/<a:s_mensaje>(.*?)<\/a:s_mensaje>/s);
+      const identificadorMatch = responseXml.match(/<a:s_identificador>(.*?)<\/a:s_identificador>/s);
+      const documentoMatch = responseXml.match(/<a:s_num_documento>(.*?)<\/a:s_num_documento>/s);
+      
+      const estado = estadoMatch ? estadoMatch[1] : 'DESCONOCIDO';
+      const mensaje = mensajeMatch ? mensajeMatch[1] : 'Sin mensaje';
+      const identificador = identificadorMatch ? identificadorMatch[1] : '';
+      const documento = documentoMatch ? documentoMatch[1] : '';
+      
+      console.log(`📊 Estado: ${estado}, Mensaje: ${mensaje}`);
+      
+      // Determinar si fue exitoso o fallido según el manual
+      if (estado === 'EXITOSO') {
+        return { 
+          status: 'exitoso', 
+          message: mensaje,
+          identificador: identificador,
+          documento: documento
+        };
+      } else if (estado === 'FALLIDO') {
+        return { 
+          status: 'fallido', 
+          message: mensaje,
+          identificador: identificador,
+          documento: documento
+        };
       } else {
-        return { status: 'fallido', message: result };
+        return { 
+          status: 'fallido', 
+          message: `Estado desconocido: ${estado} - ${mensaje}`,
+          identificador: identificador,
+          documento: documento
+        };
       }
     } catch (error) {
-      return { status: 'fallido', message: 'Error parseando respuesta SAG: ' + error.message };
+      console.error('❌ Error parseando respuesta SAG:', error);
+      return { 
+        status: 'fallido', 
+        message: 'Error parseando respuesta SAG: ' + error.message 
+      };
     }
   }
 
@@ -260,10 +385,24 @@ export class SagIntegrationService {
         console.log(`✅ Respuesta SAG: ${parsedResponse.status} - ${parsedResponse.message}`);
       } else {
         logData.sagStatus = 'fallido';
-        logData.sagMessage = 'Error de conexión con SAG';
-        logData.errorDetails = sagResponse.error || 'Error desconocido';
         
-        console.log(`❌ Error SAG: ${logData.errorDetails}`);
+        // Determinar el tipo de error y mensaje apropiado
+        if (sagResponse.errorType === 'TypeError' && sagResponse.errorCode === 'ENOTFOUND') {
+          logData.sagMessage = 'Servidor SAG no encontrado - Verificar conectividad';
+          logData.errorDetails = `DNS Error: ${sagResponse.error}`;
+        } else if (sagResponse.errorType === 'TypeError' && sagResponse.errorCode === 'ECONNREFUSED') {
+          logData.sagMessage = 'Conexión rechazada por SAG - Servidor puede estar caído';
+          logData.errorDetails = `Connection Refused: ${sagResponse.error}`;
+        } else if (sagResponse.errorType === 'TypeError' && sagResponse.errorCode === 'ETIMEDOUT') {
+          logData.sagMessage = 'Timeout de conexión con SAG - Servidor no responde';
+          logData.errorDetails = `Timeout: ${sagResponse.error}`;
+        } else {
+          logData.sagMessage = 'Error de conexión con SAG';
+          logData.errorDetails = `${sagResponse.errorType || 'Unknown'}: ${sagResponse.error}`;
+        }
+        
+        console.log(`❌ Error SAG: ${logData.sagMessage}`);
+        console.log(`🔍 Detalles: ${logData.errorDetails}`);
       }
 
       // 5. Guardar logs

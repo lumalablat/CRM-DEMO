@@ -17,6 +17,7 @@ import {
   getTiposRetencion,
   getTiposRespFiscal,
   getCostCenters,
+  getActividadesComerciales,
   getClientsStats
 } from '../controllers/clients.controller.js';
 
@@ -39,6 +40,7 @@ router.get('/origins', getOrigins);
 router.get('/tipos-retencion', getTiposRetencion);
 router.get('/tipos-resp-fiscal', getTiposRespFiscal);
 router.get('/cost-centers', getCostCenters);
+router.get('/actividades-comerciales', getActividadesComerciales);
 
 router.get('/:id', getClient);
 router.post('/', createClient);
