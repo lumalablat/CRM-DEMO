@@ -95,8 +95,23 @@ export class SagIntegrationService {
         WHERE c.id = ?
       `;
       
+      console.log(`🔍 Obteniendo datos actualizados del cliente ID: ${clientId}`);
       const rows = await query(clientQuery, [clientId]);
-      return rows[0] || null;
+      const clientData = rows[0] || null;
+      
+      if (clientData) {
+        console.log(`📊 Datos obtenidos del cliente ${clientId}:`);
+        console.log(`   - tipo_documento: "${clientData.tipo_documento}"`);
+        console.log(`   - documento: "${clientData.documento}"`);
+        console.log(`   - digito_verificacion: "${clientData.digito_verificacion}"`);
+        console.log(`   - nombre: "${clientData.nombre}"`);
+        console.log(`   - naturaleza: "${clientData.naturaleza}"`);
+        console.log(`   - updated_at: "${clientData.updated_at}"`);
+      } else {
+        console.log(`❌ No se encontraron datos para el cliente ${clientId}`);
+      }
+      
+      return clientData;
     } catch (error) {
       console.error('Error obteniendo datos del cliente:', error);
       throw error;
@@ -109,46 +124,68 @@ export class SagIntegrationService {
     const tipoDocumento = this.mapTipoDocumento(clientData.tipo_documento);
     const tipoTercero = clientData.es_retenedor_fuente ? 'C' : 'S'; // C=Contribuyente, S=Sin responsabilidad
     
+    console.log(`🔧 Mapeando datos para XML SAG:`);
+    console.log(`   - tipo_documento original: "${clientData.tipo_documento}"`);
+    console.log(`   - tipo_documento (JSON): ${JSON.stringify(clientData.tipo_documento)}`);
+    console.log(`   - tipo_documento mapeado: "${tipoDocumento}"`);
+    console.log(`   - naturaleza: "${clientData.naturaleza}" -> "${naturaleza}"`);
+    console.log(`   - documento: "${clientData.documento}"`);
+    console.log(`   - digito_verificacion: "${clientData.digito_verificacion}"`);
+    
     // Campos opcionales para factura electrónica
     const generafacelectronica = clientData.email_factura_electronica ? 'S' : 'N';
     const emailFacElectronica = clientData.email_factura_electronica || '';
     
+    // Función helper para incluir solo campos con valores
+    const includeField = (fieldName, value) => {
+      if (value !== null && value !== undefined && value !== '') {
+        return `${fieldName}="${value}"`;
+      }
+      return '';
+    };
+    
+    // Construir atributos del cliente, omitiendo campos vacíos
+    const clienteAttributes = [
+      includeField('actividadComercial', clientData.actividad_comercial_nombre || 'OTROS'),
+      includeField('codigoDaneCiudad', clientData.ciudad_nombre || 'MEDELLIN'),
+      includeField('naturaleza', naturaleza),
+      includeField('tipoDocumento', tipoDocumento),
+      includeField('documento', clientData.documento),
+      includeField('digitoVerificacion', clientData.digito_verificacion),
+      includeField('nombre', clientData.full_name || clientData.nombre || ''),
+      includeField('direccion', clientData.direccion),
+      includeField('tipoTercero', tipoTercero),
+      includeField('telefonoPpal', clientData.telefono_principal),
+      includeField('email', clientData.email),
+      includeField('activoFijo', 'N'),
+      includeField('formaPago', clientData.forma_pago_nombre || 'CONTADO'),
+      includeField('zona', 'MEDELLIN Y AREA METROPOLITANA'),
+      includeField('retenedor', clientData.es_retenedor_fuente ? 'S' : 'N'),
+      includeField('iva', clientData.iva ? 'S' : 'N'),
+      includeField('activoComercial', 'S'),
+      includeField('activo', 'S'),
+      includeField('comisionVentas', '0'),
+      includeField('comisionCobros', '0'),
+      includeField('descuento', '0'),
+      includeField('descuentoPp', '0'),
+      includeField('precioVenta', '1'),
+      includeField('cupoMaximo', '999999999'),
+      includeField('apellido1', clientData.primer_apellido),
+      includeField('apellido2', clientData.segundo_apellido),
+      includeField('nombre1', clientData.primer_nombre),
+      includeField('nombre2', clientData.segundo_nombre),
+      includeField('habeasData', clientData.habeas_data || 'N'),
+      includeField('generafacelectronica', generafacelectronica),
+      includeField('emailFacElectronica', emailFacElectronica)
+    ].filter(attr => attr !== ''); // Filtrar atributos vacíos
+    
     // Construir XML de cliente según el manual
     const clientXml = `<clientes>
-  <cliente
-    actividadComercial="${clientData.actividad_comercial_nombre || 'OTROS'}"
-    codigoDaneCiudad="${clientData.ciudad_nombre || 'MEDELLIN'}"
-    naturaleza="${naturaleza}"
-    tipoDocumento="${tipoDocumento}"
-    documento="${clientData.documento}"
-    digitoVerificacion="${clientData.digito_verificacion || ''}"
-    nombre="${clientData.full_name || clientData.nombre || ''}"
-    direccion="${clientData.direccion || ''}"
-    tipoTercero="${tipoTercero}"
-    telefonoPpal="${clientData.telefono_principal || ''}"
-    telefonoAlterno=""
-    email="${clientData.email || ''}"
-    activoFijo="N"
-    formaPago="${clientData.forma_pago_nombre || 'CONTADO'}"
-    zona="MEDELLIN Y AREA METROPOLITANA"
-    retenedor="${clientData.es_retenedor_fuente ? 'S' : 'N'}"
-    iva="${clientData.iva ? 'S' : 'N'}"
-    activoComercial="S"
-    activo="S"
-    comisionVentas="0"
-    comisionCobros="0"
-    descuento="0"
-    descuentoPp="0"
-    precioVenta="1"
-    cupoMaximo="999999999"
-    apellido1="${clientData.primer_apellido || ''}"
-    apellido2="${clientData.segundo_apellido || ''}"
-    nombre1="${clientData.primer_nombre || ''}"
-    nombre2="${clientData.segundo_nombre || ''}"
-    habeasData="${clientData.habeas_data || 'N'}"
-    generafacelectronica="${generafacelectronica}"
-    ${emailFacElectronica ? `emailFacElectronica="${emailFacElectronica}"` : ''}/>
+  <cliente ${clienteAttributes.join('\n    ')}/>
 </clientes>`;
+
+    console.log(`📄 XML del cliente construido:`);
+    console.log(clientXml);
 
     // Construir SOAP envelope con el método correcto
     const soapXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -174,9 +211,16 @@ export class SagIntegrationService {
       'NIT': 'A', // NIT
       'TI': 'T',  // Tarjeta de Identidad
       'RC': 'R',  // Registro Civil
-      'PA': 'P'   // Pasaporte
+      'PA': 'P',  // Pasaporte
+      'N': 'N'    // NIT (alternativo)
     };
-    return mapping[tipoDocumento] || 'C';
+    
+    const mappedValue = mapping[tipoDocumento] || 'C';
+    console.log(`🗺️  Mapeando tipo documento: "${tipoDocumento}" -> "${mappedValue}"`);
+    console.log(`🔍 Tipo de dato recibido: ${typeof tipoDocumento}, longitud: ${tipoDocumento ? tipoDocumento.length : 'null'}`);
+    console.log(`🔍 Mapeo disponible:`, Object.keys(mapping));
+    
+    return mappedValue;
   }
 
   escapeXml(xml) {

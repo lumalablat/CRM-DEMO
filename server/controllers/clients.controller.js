@@ -169,8 +169,10 @@ export async function getClients(req, res) {
       ? 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code' 
       : 'FROM clients';
     
-    // Para datos, SIEMPRE hacer JOIN para mostrar nombres de ciudades
-    const dataFromClause = 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code';
+    // Para datos, hacer JOIN solo cuando sea necesario
+    const dataFromClause = needsCitiesJoin 
+      ? 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code' 
+      : 'FROM clients';
     
     // Obtener conteo total
     const countSql = `
@@ -193,11 +195,14 @@ export async function getClients(req, res) {
     
     const [statsResult] = await query(statsSql, params);
     
-    // Obtener los datos con paginación - SIEMPRE con nombres de ciudades
+    // Obtener los datos con paginación - con nombres de ciudades solo cuando sea necesario
+    const selectFields = needsCitiesJoin 
+      ? 'clients.*, cities.name as ciudad_nombre'
+      : 'clients.*';
+    
     const dataSql = `
       SELECT 
-        clients.*,
-        cities.name as ciudad_nombre
+        ${selectFields}
       ${dataFromClause}
       ${baseWhereClause} 
       ORDER BY clients.nombre ASC 
@@ -205,6 +210,12 @@ export async function getClients(req, res) {
     `;
     
     const clients = await query(dataSql, params);
+    
+    // Debug logging para verificar la query ejecutada
+    console.log('🔍 Debug - Query ejecutada:', dataSql);
+    console.log('🔍 Debug - Parámetros:', params);
+    console.log('🔍 Debug - Clientes encontrados:', clients.length);
+    console.log('🔍 Debug - Maria Clara en resultados:', clients.find(c => c.id === 531));
     
     res.json({
       data: clients,

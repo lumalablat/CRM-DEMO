@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { quotesStoreService } from '../services/quotesStoreService';
+import { clientService } from '../services/api';
 import { toast } from 'react-hot-toast';
 import { 
   FiX, 
   FiUser, 
   FiCalendar, 
-  FiBuilding, 
+  FiBriefcase, 
   FiMapPin, 
   FiHome,
   FiPercent,
@@ -52,6 +53,10 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
   // Estados para búsquedas
   const [clientSearch, setClientSearch] = useState('');
   const [referidoSearch, setReferidoSearch] = useState('');
+  const [showClientDropdown, setShowClientDropdown] = useState(false);
+  const [showReferidoDropdown, setShowReferidoDropdown] = useState(false);
+  const [filteredClients, setFilteredClients] = useState([]);
+  const [isSearchingClients, setIsSearchingClients] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -65,6 +70,24 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
       
       loadOptions();
     }
+  }, [isOpen]);
+
+  // Cerrar dropdowns al hacer click fuera
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (!event.target.closest('.dropdown-container')) {
+        setShowClientDropdown(false);
+        setShowReferidoDropdown(false);
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
   }, [isOpen]);
 
   const loadOptions = async () => {
@@ -87,6 +110,38 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
         quotesStoreService.getCiudades(),
         quotesStoreService.getTiposInmueble()
       ]);
+
+      console.log('🔍 Debug - Opciones cargadas:', {
+        clients: clientsRes.data?.length || 0,
+        centrosCosto: centrosCostoRes.data?.length || 0,
+        ciudades: ciudadesRes.data?.length || 0,
+        formasPago: formasPagoRes.data?.length || 0,
+        tiposInmueble: tiposInmuebleRes.data?.length || 0
+      });
+
+      // Debug específico para clientes
+      if (clientsRes.data) {
+        console.log('🔍 Debug - Clientes cargados:', clientsRes.data.map(c => ({ id: c.id, nombre: c.nombre, estado: c.estado })));
+        
+        // Verificar si hay clientes con estado diferente a 1
+        const clientesInactivos = clientsRes.data.filter(c => c.estado !== 1);
+        if (clientesInactivos.length > 0) {
+          console.log('⚠️ Clientes inactivos encontrados:', clientesInactivos);
+        }
+        
+        // Verificar el rango de IDs
+        const ids = clientsRes.data.map(c => c.id).sort((a, b) => a - b);
+        console.log('🔍 Debug - Rango de IDs:', { min: ids[0], max: ids[ids.length - 1] });
+        
+        const mariaClara = clientsRes.data.find(c => c.id === 531);
+        if (mariaClara) {
+          console.log('✅ Maria Clara encontrada:', mariaClara);
+        } else {
+          console.log('❌ Maria Clara (ID 531) NO encontrada en la lista');
+          console.log('🔍 Debug - Buscando clientes con "Maria" en el nombre:', 
+            clientsRes.data.filter(c => c.nombre.toLowerCase().includes('maria')));
+        }
+      }
 
       setOptions({
         clients: clientsRes.data || [],
@@ -115,6 +170,31 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
         ...prev,
         referido: ''
       }));
+    }
+  };
+
+  // Función para buscar clientes dinámicamente
+  const searchClients = async (searchTerm) => {
+    if (!searchTerm || searchTerm.length < 2) {
+      setFilteredClients([]);
+      return;
+    }
+
+    setIsSearchingClients(true);
+    try {
+      // Usar el servicio de clientes con parámetro de búsqueda
+      const response = await clientService.getClients({
+        search: searchTerm,
+        estado: '1',
+        limit: 100
+      });
+      setFilteredClients(response.data.data || []);
+      console.log('🔍 Debug - Búsqueda de clientes:', { searchTerm, found: response.data.data?.length || 0 });
+    } catch (error) {
+      console.error('Error buscando clientes:', error);
+      setFilteredClients([]);
+    } finally {
+      setIsSearchingClients(false);
     }
   };
 
@@ -191,9 +271,6 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
     }
   };
 
-  const filteredClients = options.clients.filter(client =>
-    client.nombre.toLowerCase().includes(clientSearch.toLowerCase())
-  );
 
   const filteredReferidos = options.referidos.filter(referido =>
     referido.nombre.toLowerCase().includes(referidoSearch.toLowerCase())
@@ -203,55 +280,60 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
-          <h3 className="text-lg font-medium text-gray-900">
+          <h2 className="text-xl font-semibold text-gray-900">
             Crear Nueva Cotización
-          </h3>
+          </h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="text-gray-400 hover:text-gray-600 transition-colors"
           >
             <FiX className="h-6 w-6" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="border-b border-gray-200">
-          <nav className="flex space-x-8 px-6">
-            <button
-              onClick={() => setActiveTab(1)}
-              className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 1
-                  ? 'border-[#CCFF26] text-[#CCFF26]'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              <FiUser className="inline h-4 w-4 mr-2" />
-              Información del Cliente
-            </button>
-            <button
-              onClick={() => setActiveTab(2)}
-              className={`py-4 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 2
-                  ? 'border-[#CCFF26] text-[#CCFF26]'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              <FiFileText className="inline h-4 w-4 mr-2" />
-              Productos
-            </button>
-          </nav>
+        <div className="flex border-b border-gray-200">
+          <button
+            onClick={() => setActiveTab(1)}
+            className={`flex-1 px-4 py-3 text-sm font-medium flex items-center justify-center space-x-2 ${
+              activeTab === 1
+                ? 'text-lime-600 border-b-2 border-lime-600 bg-lime-50'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <FiUser className="h-4 w-4" />
+            <span>Información del Cliente</span>
+          </button>
+          <button
+            onClick={() => setActiveTab(2)}
+            className={`flex-1 px-4 py-3 text-sm font-medium flex items-center justify-center space-x-2 ${
+              activeTab === 2
+                ? 'text-lime-600 border-b-2 border-lime-600 bg-lime-50'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <FiFileText className="h-4 w-4" />
+            <span>Productos</span>
+          </button>
         </div>
 
-        {/* Form Content */}
-        <form onSubmit={handleSubmit} className="p-6">
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto p-6">
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="animate-spin rounded-full h-8 w-8 border-b border-lime-500"></div>
+              <span className="ml-3 text-gray-600">Cargando datos...</span>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit}>
           {activeTab === 1 && (
             <div className="space-y-6">
               {/* Fila 1: Cliente y Fecha Cotización */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="relative">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="relative dropdown-container">
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <FiUser className="inline h-4 w-4 mr-2" />
                     Nombre o Razón Social *
@@ -260,27 +342,40 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                     <input
                       type="text"
                       value={clientSearch}
-                      onChange={(e) => setClientSearch(e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setClientSearch(value);
+                        setShowClientDropdown(true);
+                        searchClients(value);
+                      }}
+                      onFocus={() => setShowClientDropdown(true)}
                       placeholder="Buscar cliente..."
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                     />
                     <FiSearch className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                   </div>
-                  {clientSearch && filteredClients.length > 0 && (
+                  {showClientDropdown && clientSearch && (
                     <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                      {filteredClients.map((client) => (
-                        <button
-                          key={client.id}
-                          type="button"
-                          onClick={() => {
-                            setFormData(prev => ({ ...prev, client_id: client.id }));
-                            setClientSearch(client.nombre);
-                          }}
-                          className="w-full px-4 py-2 text-left hover:bg-gray-100 focus:bg-gray-100"
-                        >
-                          {client.nombre}
-                        </button>
-                      ))}
+                      {isSearchingClients ? (
+                        <div className="px-3 py-2 text-gray-500 text-sm">Buscando...</div>
+                      ) : filteredClients.length > 0 ? (
+                        filteredClients.map((client) => (
+                          <button
+                            key={client.id}
+                            type="button"
+                            onClick={() => {
+                              setFormData(prev => ({ ...prev, client_id: client.id }));
+                              setClientSearch(client.nombre);
+                              setShowClientDropdown(false);
+                            }}
+                            className="w-full px-4 py-2 text-left hover:bg-gray-100 focus:bg-gray-100"
+                          >
+                            {client.nombre}
+                          </button>
+                      ))
+                      ) : (
+                        <div className="px-3 py-2 text-gray-500 text-sm">No se encontraron clientes</div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -300,7 +395,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
               </div>
 
               {/* Fila 2: Fecha Vencimiento y Unidad de Negocio */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <FiCalendar className="inline h-4 w-4 mr-2" />
@@ -310,20 +405,20 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                     type="date"
                     value={formData.fecha_vencimiento}
                     onChange={(e) => handleInputChange('fecha_vencimiento', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                     required
                   />
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    <FiBuilding className="inline h-4 w-4 mr-2" />
+                    <FiBriefcase className="inline h-4 w-4 mr-2" />
                     Unidad de Negocio *
                   </label>
                   <select
                     value={formData.unidad_negocio}
                     onChange={(e) => handleInputChange('unidad_negocio', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                     required
                   >
                     <option value="">Seleccionar...</option>
@@ -334,7 +429,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
               </div>
 
               {/* Fila 3: Asesor y Tipo Referidos */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <FiUser className="inline h-4 w-4 mr-2" />
@@ -356,7 +451,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                   <select
                     value={formData.tipo_referidos}
                     onChange={(e) => handleInputChange('tipo_referidos', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                   >
                     <option value="">Seleccionar...</option>
                     {options.tiposReferidos.map((tipo) => (
@@ -369,8 +464,8 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
               </div>
 
               {/* Fila 4: Referido */}
-              <div className="grid grid-cols-1 gap-6">
-                <div className="relative">
+              <div className="grid grid-cols-1 gap-4">
+                <div className="relative dropdown-container">
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <FiUser className="inline h-4 w-4 mr-2" />
                     Referido
@@ -388,14 +483,18 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                     <input
                       type="text"
                       value={referidoSearch}
-                      onChange={(e) => setReferidoSearch(e.target.value)}
+                      onChange={(e) => {
+                        setReferidoSearch(e.target.value);
+                        setShowReferidoDropdown(true);
+                      }}
+                      onFocus={() => setShowReferidoDropdown(true)}
                       placeholder="Buscar referido..."
                       disabled={!formData.tipo_referidos}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent disabled:bg-gray-100 disabled:text-gray-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 disabled:bg-gray-100 disabled:text-gray-500"
                     />
                     <FiSearch className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                   </div>
-                  {referidoSearch && formData.tipo_referidos && filteredReferidos.length > 0 && (
+                  {showReferidoDropdown && referidoSearch && formData.tipo_referidos && filteredReferidos.length > 0 && (
                     <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto">
                       {filteredReferidos.map((referido) => (
                         <button
@@ -404,6 +503,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                           onClick={() => {
                             setFormData(prev => ({ ...prev, referido: referido.id }));
                             setReferidoSearch(referido.nombre);
+                            setShowReferidoDropdown(false);
                           }}
                           className="w-full px-4 py-2 text-left hover:bg-gray-100 focus:bg-gray-100"
                         >
@@ -416,16 +516,16 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
               </div>
 
               {/* Fila 5: Centro de Costos y Forma de Pago */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    <FiBuilding className="inline h-4 w-4 mr-2" />
+                    <FiBriefcase className="inline h-4 w-4 mr-2" />
                     Centro de Costos *
                   </label>
                   <select
                     value={formData.centro_costo}
                     onChange={(e) => handleInputChange('centro_costo', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                     required
                   >
                     <option value="">Seleccionar...</option>
@@ -445,7 +545,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                   <select
                     value={formData.forma_pago}
                     onChange={(e) => handleInputChange('forma_pago', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                     required
                   >
                     <option value="">Seleccionar...</option>
@@ -459,7 +559,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
               </div>
 
               {/* Fila 6: Tiempo de Entrega y Dirección */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <FiCalendar className="inline h-4 w-4 mr-2" />
@@ -471,7 +571,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                     max="30"
                     value={formData.tiempo_entrega}
                     onChange={(e) => handleInputChange('tiempo_entrega', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                     required
                   />
                 </div>
@@ -485,14 +585,14 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                     type="text"
                     value={formData.direccion_entrega}
                     onChange={(e) => handleInputChange('direccion_entrega', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                     required
                   />
                 </div>
               </div>
 
               {/* Fila 7: Ciudad y Tipo Inmueble */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <FiMapPin className="inline h-4 w-4 mr-2" />
@@ -501,7 +601,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                   <select
                     value={formData.ciudad_entrega}
                     onChange={(e) => handleInputChange('ciudad_entrega', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                     required
                   >
                     <option value="">Seleccionar...</option>
@@ -521,7 +621,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                   <select
                     value={formData.tipo_inmueble}
                     onChange={(e) => handleInputChange('tipo_inmueble', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                     required
                   >
                     <option value="">Seleccionar...</option>
@@ -535,11 +635,11 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
               </div>
 
               {/* Fila 8: Descuento y Notas */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <FiPercent className="inline h-4 w-4 mr-2" />
-                    Descuento %
+                    Descuento
                   </label>
                   <input
                     type="number"
@@ -547,7 +647,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                     max="100"
                     value={formData.descuento}
                     onChange={(e) => handleInputChange('descuento', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                   />
                 </div>
 
@@ -560,7 +660,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                     value={formData.notas}
                     onChange={(e) => handleInputChange('notas', e.target.value)}
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                   />
                 </div>
               </div>
@@ -577,31 +677,39 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
             </div>
           )}
 
-          {/* Footer */}
-          <div className="flex justify-end space-x-3 pt-6 border-t border-gray-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={loading || activeTab !== 1}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#CCFF26] border border-transparent rounded-md hover:bg-[#B8E626] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#CCFF26] disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2 inline-block"></div>
-                  Creando...
-                </>
-              ) : (
-                'Crear Cotización'
-              )}
-            </button>
-          </div>
-        </form>
+            </form>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end space-x-3 p-6 border-t border-gray-200">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={loading}
+            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-lime-500 disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={loading || activeTab !== 1}
+            onClick={handleSubmit}
+            className="px-4 py-2 text-sm font-medium text-white bg-lime-600 border border-transparent rounded-md hover:bg-lime-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-lime-500 disabled:opacity-50 flex items-center space-x-2"
+          >
+            {loading ? (
+              <>
+                <div className="animate-spin rounded-full h-4 w-4 border-b border-white"></div>
+                <span>Creando...</span>
+              </>
+            ) : (
+              <>
+                <FiFileText className="h-4 w-4" />
+                <span>Crear Cotización</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );

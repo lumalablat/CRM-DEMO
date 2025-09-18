@@ -110,7 +110,13 @@ export const quotesStoreService = {
   // Métodos para obtener opciones de formulario
   async getClients() {
     try {
-      const response = await api.get('/clients');
+      const response = await api.get('/clients', { 
+        params: { 
+          estado: '1', // Solo clientes activos
+          limit: 5000,  // Traer muchos más registros para el dropdown
+          page: 1       // Asegurar que empezamos desde la primera página
+        } 
+      });
       return response.data;
     } catch (error) {
       console.error('Error obteniendo clientes:', error);

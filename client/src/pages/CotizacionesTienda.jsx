@@ -450,13 +450,6 @@ export default function CotizacionesTienda() {
           </div>
           <div className="flex space-x-3">
             <button 
-              onClick={() => setShowCreateModal(true)}
-              className="bg-[#CCFF26] text-[#1D1D1B] px-6 py-3 rounded-md hover:bg-[#B8E626] transition-colors font-medium flex items-center"
-            >
-              <FiFileText className="h-4 w-4 mr-2" />
-              Crear Cotización
-            </button>
-            <button 
               onClick={handleExport}
               disabled={isExporting || cotizaciones.length === 0}
               className="btn btn-outline btn-sm"
@@ -472,6 +465,13 @@ export default function CotizacionesTienda() {
                   Exportar Excel
                 </>
               )}
+            </button>
+            <button 
+              onClick={() => setShowCreateModal(true)}
+              className="btn btn-primary"
+            >
+              <FiFileText className="h-4 w-4 mr-2" />
+              Crear Cotización
             </button>
           </div>
         </div>
