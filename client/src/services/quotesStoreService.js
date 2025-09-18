@@ -105,5 +105,76 @@ export const quotesStoreService = {
       console.error('Error exportando cotizaciones:', error);
       throw error;
     }
+  },
+
+  // Métodos para obtener opciones de formulario
+  async getClients() {
+    try {
+      const response = await api.get('/clients');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo clientes:', error);
+      throw error;
+    }
+  },
+
+  async getTiposReferidos() {
+    try {
+      const response = await api.get('/quotes-store/tipos-referidos');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo tipos de referidos:', error);
+      throw error;
+    }
+  },
+
+  async getReferidos() {
+    try {
+      const response = await api.get('/quotes-store/referidos');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo referidos:', error);
+      throw error;
+    }
+  },
+
+  async getCentrosCosto() {
+    try {
+      const response = await api.get('/clients/cost-centers');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo centros de costo:', error);
+      throw error;
+    }
+  },
+
+  async getFormasPago() {
+    try {
+      const response = await api.get('/quotes-store/formas-pago');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo formas de pago:', error);
+      throw error;
+    }
+  },
+
+  async getCiudades() {
+    try {
+      const response = await api.get('/clients/cities/list');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo ciudades:', error);
+      throw error;
+    }
+  },
+
+  async getTiposInmueble() {
+    try {
+      const response = await api.get('/quotes-store/tipos-inmueble');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo tipos de inmueble:', error);
+      throw error;
+    }
   }
 };

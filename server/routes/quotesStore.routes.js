@@ -16,6 +16,15 @@ router.get('/stats', quotesStoreController.getStats);
 // Obtener opciones para filtros
 router.get('/filter-options', quotesStoreController.getFilterOptions);
 
+// Obtener opciones para formulario de creación
+router.get('/tipos-referidos', quotesStoreController.getTiposReferidos);
+router.get('/referidos', quotesStoreController.getReferidos);
+router.get('/formas-pago', quotesStoreController.getFormasPago);
+router.get('/tipos-inmueble', quotesStoreController.getTiposInmueble);
+
+// Crear nueva cotización
+router.post('/', quotesStoreController.createQuote);
+
 // Exportar cotizaciones a Excel
 router.get('/export/excel', quotesStoreController.exportQuotes);
 

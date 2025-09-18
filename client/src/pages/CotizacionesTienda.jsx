@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { quotesStoreService } from '../services/quotesStoreService';
 import { toast } from 'react-hot-toast';
 import AdvancedFiltersQuotes from '../components/AdvancedFiltersQuotes';
+import CreateQuoteModal from '../components/CreateQuoteModal';
 import { 
   FiEdit3, 
   FiX, 
@@ -56,6 +57,7 @@ export default function CotizacionesTienda() {
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [showAnularModal, setShowAnularModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedCotizacion, setSelectedCotizacion] = useState(null);
   const [isExporting, setIsExporting] = useState(false);
   const [motivoAnulacion, setMotivoAnulacion] = useState('');
@@ -447,6 +449,13 @@ export default function CotizacionesTienda() {
             <p className="text-gray-600 text-lg">Gestión y administración de cotizaciones de tienda</p>
           </div>
           <div className="flex space-x-3">
+            <button 
+              onClick={() => setShowCreateModal(true)}
+              className="bg-[#CCFF26] text-[#1D1D1B] px-6 py-3 rounded-md hover:bg-[#B8E626] transition-colors font-medium flex items-center"
+            >
+              <FiFileText className="h-4 w-4 mr-2" />
+              Crear Cotización
+            </button>
             <button 
               onClick={handleExport}
               disabled={isExporting || cotizaciones.length === 0}
@@ -939,6 +948,20 @@ export default function CotizacionesTienda() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal de Creación de Cotización */}
+      {showCreateModal && (
+        <CreateQuoteModal 
+          isOpen={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={() => {
+            setShowCreateModal(false);
+            loadCotizaciones(searchTerm, filters);
+            loadStats(searchTerm, filters);
+            toast.success('Cotización creada exitosamente');
+          }}
+        />
       )}
     </div>
   );

@@ -488,6 +488,233 @@ export async function getFilterOptions(req, res) {
   }
 }
 
+// Obtener tipos de referidos
+export async function getTiposReferidos(req, res) {
+  try {
+    const tiposQuery = 'SELECT * FROM tipos_referidos ORDER BY tipo';
+    const tipos = await query(tiposQuery);
+    
+    res.json({
+      success: true,
+      data: tipos
+    });
+  } catch (error) {
+    console.error('Error obteniendo tipos de referidos:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo tipos de referidos',
+      error: error.message
+    });
+  }
+}
+
+// Obtener referidos
+export async function getReferidos(req, res) {
+  try {
+    const referidosQuery = 'SELECT * FROM lista_referidosAliados ORDER BY nombre';
+    const referidos = await query(referidosQuery);
+    
+    res.json({
+      success: true,
+      data: referidos
+    });
+  } catch (error) {
+    console.error('Error obteniendo referidos:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo referidos',
+      error: error.message
+    });
+  }
+}
+
+// Obtener formas de pago
+export async function getFormasPago(req, res) {
+  try {
+    const formasQuery = 'SELECT * FROM formas_pagos ORDER BY forma_pago';
+    const formas = await query(formasQuery);
+    
+    res.json({
+      success: true,
+      data: formas
+    });
+  } catch (error) {
+    console.error('Error obteniendo formas de pago:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo formas de pago',
+      error: error.message
+    });
+  }
+}
+
+// Obtener tipos de inmueble
+export async function getTiposInmueble(req, res) {
+  try {
+    const tiposQuery = 'SELECT * FROM types_property ORDER BY tipo_inmueble';
+    const tipos = await query(tiposQuery);
+    
+    res.json({
+      success: true,
+      data: tipos
+    });
+  } catch (error) {
+    console.error('Error obteniendo tipos de inmueble:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo tipos de inmueble',
+      error: error.message
+    });
+  }
+}
+
+// Crear nueva cotización
+export async function createQuote(req, res) {
+  try {
+    const {
+      client_id,
+      fecha_vencimiento,
+      unidad_negocio,
+      tipo_referidos,
+      referido,
+      centro_costo,
+      forma_pago,
+      tiempo_entrega,
+      direccion_entrega,
+      ciudad_entrega,
+      tipo_inmueble,
+      descuento,
+      nota_despacho
+    } = req.body;
+
+    // Validaciones básicas
+    if (!client_id) {
+      return res.status(400).json({
+        success: false,
+        message: 'El cliente es requerido'
+      });
+    }
+
+    if (!fecha_vencimiento) {
+      return res.status(400).json({
+        success: false,
+        message: 'La fecha de vencimiento es requerida'
+      });
+    }
+
+    if (!unidad_negocio) {
+      return res.status(400).json({
+        success: false,
+        message: 'La unidad de negocio es requerida'
+      });
+    }
+
+    if (!centro_costo) {
+      return res.status(400).json({
+        success: false,
+        message: 'El centro de costos es requerido'
+      });
+    }
+
+    if (!forma_pago) {
+      return res.status(400).json({
+        success: false,
+        message: 'La forma de pago es requerida'
+      });
+    }
+
+    if (!tiempo_entrega || tiempo_entrega < 1 || tiempo_entrega > 30) {
+      return res.status(400).json({
+        success: false,
+        message: 'El tiempo de entrega debe ser entre 1 y 30 días'
+      });
+    }
+
+    if (!direccion_entrega) {
+      return res.status(400).json({
+        success: false,
+        message: 'La dirección de entrega es requerida'
+      });
+    }
+
+    if (!ciudad_entrega) {
+      return res.status(400).json({
+        success: false,
+        message: 'La ciudad de entrega es requerida'
+      });
+    }
+
+    if (!tipo_inmueble) {
+      return res.status(400).json({
+        success: false,
+        message: 'El tipo de inmueble es requerido'
+      });
+    }
+
+    // Insertar nueva cotización
+    const insertQuery = `
+      INSERT INTO quotes (
+        client_id,
+        fecha_vencimiento,
+        unidad_negocio,
+        tipo_referidos,
+        referido,
+        centro_costo,
+        forma_pago,
+        tiempo_entrega,
+        direccion_entrega,
+        ciudad_entrega,
+        tipo_inmueble_id,
+        descuento,
+        nota_despacho,
+        estado,
+        converted_to_order,
+        created_by,
+        updated_by,
+        created_at,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 6, 0, ?, ?, NOW(), NOW())
+    `;
+
+    const result = await query(insertQuery, [
+      client_id,
+      fecha_vencimiento,
+      unidad_negocio,
+      tipo_referidos || null,
+      referido || null,
+      centro_costo,
+      forma_pago,
+      tiempo_entrega,
+      direccion_entrega,
+      ciudad_entrega,
+      tipo_inmueble,
+      descuento || null,
+      nota_despacho || null,
+      req.user.id, // created_by
+      req.user.id  // updated_by
+    ]);
+
+    res.json({
+      success: true,
+      message: 'Cotización creada exitosamente',
+      data: {
+        id: result.insertId,
+        client_id,
+        fecha_vencimiento,
+        unidad_negocio
+      }
+    });
+
+  } catch (error) {
+    console.error('Error creando cotización:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error creando cotización',
+      error: error.message
+    });
+  }
+}
+
 // Exportar cotizaciones de tienda a Excel
 export async function exportQuotes(req, res) {
   try {
