@@ -16,6 +16,27 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
+
+// Middleware para parsear arrays en query parameters
+app.use((req, res, next) => {
+  // Convertir parámetros como centroCosto[]=1&centroCosto[]=2 a arrays
+  Object.keys(req.query).forEach(key => {
+    if (key.endsWith('[]')) {
+      const arrayKey = key.slice(0, -2);
+      if (!req.query[arrayKey]) {
+        req.query[arrayKey] = [];
+      }
+      if (Array.isArray(req.query[key])) {
+        req.query[arrayKey] = req.query[key];
+      } else {
+        req.query[arrayKey] = [req.query[key]];
+      }
+      delete req.query[key];
+    }
+  });
+  next();
+});
+
 app.use(morgan('dev'));
 
 // Serve static files from the React build

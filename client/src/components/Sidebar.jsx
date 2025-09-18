@@ -247,11 +247,11 @@ export default function Sidebar({ open, setOpen }) {
           {/* Main Navigation */}
           <SidebarSection items={navigationWithStats} />
 
-          {/* Projects Section */}
-          <SidebarSection title="Proyectos" items={projectsSection} />
-
           {/* Store Section */}
           <SidebarSection title="Tienda" items={storeSection} />
+
+          {/* Projects Section */}
+          <SidebarSection title="Proyectos" items={projectsSection} />
 
           {/* Other Section */}
           <SidebarSection title="Otros" items={otherSection} />
