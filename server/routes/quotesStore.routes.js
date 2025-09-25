@@ -31,6 +31,9 @@ router.get('/:id', quotesStoreController.getQuote);
 // Obtener productos de una cotización específica
 router.get('/:id/products', quotesStoreController.getQuoteProducts);
 
+// Descargar PDF de cotización
+router.get('/:id/pdf', quotesStoreController.downloadQuotePDF);
+
 // Crear nueva cotización
 router.post('/', quotesStoreController.createQuote);
 

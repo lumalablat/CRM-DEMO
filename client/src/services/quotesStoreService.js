@@ -228,5 +228,18 @@ export const quotesStoreService = {
       console.error('Error obteniendo tipos de inmueble:', error);
       throw error;
     }
+  },
+
+  // Descargar PDF de cotización
+  async downloadQuotePDF(quoteId) {
+    try {
+      const response = await api.get(`/quotes-store/${quoteId}/pdf`, {
+        responseType: 'blob'
+      });
+      return response;
+    } catch (error) {
+      console.error('Error descargando PDF de cotización:', error);
+      throw error;
+    }
   }
 };

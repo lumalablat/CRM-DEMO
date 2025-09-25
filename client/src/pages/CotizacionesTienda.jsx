@@ -368,6 +368,34 @@ export default function CotizacionesTienda() {
     setShowAnularModal(true);
   };
 
+  const handleDownloadPDF = async (cotizacion) => {
+    try {
+      toast.loading('Generando PDF...', { id: 'pdf-download' });
+      
+      // Llamar al servicio para generar y descargar el PDF
+      const response = await quotesStoreService.downloadQuotePDF(cotizacion.id);
+      
+      // Crear blob y descargar archivo
+      const blob = new Blob([response.data], {
+        type: 'application/pdf'
+      });
+      
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `cotizacion_${cotizacion.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      toast.success('PDF descargado exitosamente', { id: 'pdf-download' });
+    } catch (error) {
+      console.error('Error descargando PDF:', error);
+      toast.error('Error al generar el PDF', { id: 'pdf-download' });
+    }
+  };
+
   const handlePageChange = (newPage) => {
     const newFilters = { ...filters, page: newPage };
     setFilters(newFilters);
@@ -770,20 +798,34 @@ export default function CotizacionesTienda() {
                       <div className="flex justify-center space-x-1">
                         <button
                           onClick={() => handleEdit(cotizacion)}
-                          className="px-1 py-1 text-xs bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200 flex items-center space-x-1"
+                          className="p-2 text-green-700 hover:bg-green-100 rounded-md transition-all duration-200 group relative"
                           title="Editar cotización"
                         >
-                          <FiEdit3 className="h-3 w-3" />
-                          <span>Editar</span>
+                          <FiEdit3 className="h-4 w-4" />
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                            Editar
+                          </div>
+                        </button>
+                        <button
+                          onClick={() => handleDownloadPDF(cotizacion)}
+                          className="p-2 text-blue-700 hover:bg-blue-100 rounded-md transition-all duration-200 group relative"
+                          title="Descargar PDF"
+                        >
+                          <FiDownload className="h-4 w-4" />
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                            Descargar PDF
+                          </div>
                         </button>
                         {cotizacion.estado !== 'Anulada' && (
                           <button
                             onClick={() => handleAnularClick(cotizacion)}
-                            className="px-1 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md transition-all duration-200 flex items-center space-x-1"
+                            className="p-2 text-red-700 hover:bg-red-100 rounded-md transition-all duration-200 group relative"
                             title="Anular cotización"
                           >
-                            <FiX className="h-3 w-3" />
-                            <span>Anular</span>
+                            <FiX className="h-4 w-4" />
+                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                              Anular
+                            </div>
                           </button>
                         )}
                       </div>

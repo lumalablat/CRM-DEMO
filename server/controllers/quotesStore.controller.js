@@ -1,5 +1,6 @@
 import { query, default as pool } from '../config/db.js';
 import XLSX from 'xlsx';
+import puppeteer from 'puppeteer';
 
 // Obtener cotizaciones de tienda con filtros y paginación
 export async function getQuotes(req, res) {
@@ -1541,4 +1542,596 @@ export async function exportQuotes(req, res) {
     console.error('Error exporting quotes:', error);
     res.status(500).json({ message: 'Error al exportar cotizaciones' });
   }
+}
+
+// Descargar PDF de cotización
+export const downloadQuotePDF = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Obtener datos de la cotización
+    const quoteQuery = `
+      SELECT 
+        q.*,
+        c.nombre as cliente_nombre,
+        c.documento as cliente_documento,
+        c.direccion as cliente_direccion,
+        c.telefono_principal as cliente_telefono,
+        c.email as cliente_email,
+        u.full_name as asesor_nombre,
+        cc.nombre as centro_costo_nombre,
+        fp.forma_pago as forma_pago_nombre,
+        tp.tipo_inmueble,
+        qs.estado as estado_nombre
+      FROM quotes q
+      LEFT JOIN clients c ON c.id = q.client_id
+      LEFT JOIN users u ON u.id = q.created_by
+      LEFT JOIN cost_center cc ON cc.id = q.centro_costo
+      LEFT JOIN formas_pagos fp ON fp.id = q.forma_pago
+      LEFT JOIN types_property tp ON tp.id = q.tipo_inmueble_id
+      LEFT JOIN quote_status qs ON qs.id = q.estado
+      WHERE q.id = ?
+    `;
+    
+    const quotes = await query(quoteQuery, [id]);
+    
+    if (quotes.length === 0) {
+      return res.status(404).json({ message: 'Cotización no encontrada' });
+    }
+    
+    const quote = quotes[0];
+    
+    // Obtener productos de la cotización
+    const productsQuery = `
+      SELECT 
+        pq.*,
+        u.full_name as created_by_name
+      FROM products_quotes pq
+      LEFT JOIN users u ON u.id = pq.created_by
+      WHERE pq.quote_id = ?
+      ORDER BY pq.created_at ASC
+    `;
+    
+    const products = await query(productsQuery, [id]);
+    
+    // Generar HTML para el PDF (versión simplificada para testing)
+    const html = generateSimpleQuoteHTML(quote, products);
+    
+    console.log('📄 HTML generado, longitud:', html.length, 'caracteres');
+    
+    // Generar PDF usando Puppeteer
+    console.log('🚀 Iniciando generación de PDF para cotización:', id);
+    
+    let browser;
+    try {
+      browser = await puppeteer.launch({
+        headless: true,
+        args: [
+          '--no-sandbox', 
+          '--disable-setuid-sandbox', 
+          '--disable-dev-shm-usage',
+          '--disable-gpu',
+          '--disable-web-security'
+        ]
+      });
+      
+      console.log('📄 Browser lanzado, creando página...');
+      const page = await browser.newPage();
+      
+      // Configurar viewport
+      await page.setViewport({ width: 1200, height: 800 });
+      
+      console.log('📝 Estableciendo contenido HTML...');
+      await page.setContent(html, { 
+        waitUntil: 'domcontentloaded',
+        timeout: 30000 
+      });
+      
+      // Esperar un poco más para que se carguen los estilos
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      console.log('🔄 Generando PDF...');
+      const pdfBuffer = await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        preferCSSPageSize: false,
+        displayHeaderFooter: false,
+        tagged: true,
+        outline: false,
+        margin: {
+          top: '20mm',
+          right: '15mm',
+          bottom: '20mm',
+          left: '15mm'
+        }
+      });
+      
+      console.log('📊 PDF generado, tamaño:', pdfBuffer.length, 'bytes');
+      
+      if (pdfBuffer.length === 0) {
+        throw new Error('PDF generado está vacío');
+      }
+      
+      // Validar que el PDF tenga el header correcto
+      const pdfHeader = pdfBuffer.slice(0, 4).toString('ascii');
+      console.log('📋 PDF header (ASCII):', pdfHeader);
+      console.log('📋 PDF header (bytes):', Array.from(pdfBuffer.slice(0, 4)));
+      
+      // Verificar si es un PDF válido
+      if (pdfHeader === '%PDF') {
+        console.log('✅ PDF válido con header correcto');
+      } else {
+        console.log('⚠️ Header no es %PDF, pero continuando...');
+        console.log('📋 Header real:', pdfHeader);
+      }
+      
+      // Configurar headers para PDF
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="cotizacion_${id}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      
+      // Enviar el PDF generado
+      res.end(pdfBuffer);
+      
+    } catch (error) {
+      console.error('❌ Error generando PDF:', error);
+      throw error;
+    } finally {
+      if (browser) {
+        await browser.close();
+        console.log('✅ Browser cerrado');
+      }
+    }
+    
+  } catch (error) {
+    console.error('Error generando PDF:', error);
+    res.status(500).json({ message: 'Error al generar PDF' });
+  }
+};
+
+// Función auxiliar para generar HTML simple de la cotización (para testing)
+function generateSimpleQuoteHTML(quote, products) {
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      minimumFractionDigits: 0
+    }).format(amount || 0);
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('es-CO', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  };
+
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <title>Cotización ${quote.id}</title>
+      <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #333; padding-bottom: 20px; }
+        .info-section { margin-bottom: 20px; }
+        .info-row { margin-bottom: 8px; }
+        .info-label { font-weight: bold; display: inline-block; width: 150px; }
+        .products-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        .products-table th, .products-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        .products-table th { background-color: #f2f2f2; }
+        .total-section { margin-top: 20px; text-align: right; }
+        .total-row { font-weight: bold; font-size: 16px; }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <h1>COTIZACIÓN #${quote.id}</h1>
+        <p>Fokuss Ilumina</p>
+        <p>Fecha: ${formatDate(quote.created_at)}</p>
+      </div>
+      
+      <div class="info-section">
+        <h3>Información del Cliente</h3>
+        <div class="info-row">
+          <span class="info-label">Cliente:</span>
+          <span>${quote.cliente_nombre || 'N/A'}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Documento:</span>
+          <span>${quote.cliente_documento || 'N/A'}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Teléfono:</span>
+          <span>${quote.cliente_telefono || 'N/A'}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Email:</span>
+          <span>${quote.cliente_email || 'N/A'}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Asesor:</span>
+          <span>${quote.asesor_nombre || 'N/A'}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Vigencia:</span>
+          <span>${formatDate(quote.fecha_vencimiento)}</span>
+        </div>
+      </div>
+      
+      <table class="products-table">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Descripción</th>
+            <th>Cantidad</th>
+            <th>Precio Unitario</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${products.map(product => `
+            <tr>
+              <td>${product.product_code || 'N/A'}</td>
+              <td>${product.product_name || 'N/A'}</td>
+              <td>${product.quantity || 0}</td>
+              <td>${formatCurrency(product.unit_price)}</td>
+              <td>${formatCurrency(product.total_price)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      
+      <div class="total-section">
+        <div class="info-row">
+          <span class="info-label">Subtotal:</span>
+          <span>${formatCurrency(quote.subtotal)}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">IVA:</span>
+          <span>${formatCurrency(quote.iva)}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Flete:</span>
+          <span>${formatCurrency(quote.flete)}</span>
+        </div>
+        <div class="info-row total-row">
+          <span class="info-label">TOTAL:</span>
+          <span>${formatCurrency(quote.total)}</span>
+        </div>
+      </div>
+      
+      <div style="text-align: center; margin-top: 30px; color: #666;">
+        <p>www.lamparasfokuss.com</p>
+      </div>
+    </body>
+    </html>
+  `;
+}
+
+// Función auxiliar para generar HTML de la cotización
+function generateQuoteHTML(quote, products) {
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      minimumFractionDigits: 0
+    }).format(amount || 0);
+  };
+
+  const formatDate = (dateString) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('es-ES', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  };
+
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <title>Cotización ${quote.id}</title>
+      <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+          background-color: #ffffff;
+          color: #333;
+          line-height: 1.4;
+        }
+        
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        
+        /* Header */
+        .header { 
+          display: flex; 
+          justify-content: space-between; 
+          align-items: center;
+          margin-bottom: 30px;
+          background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+          color: white;
+          padding: 20px;
+          border-radius: 8px;
+        }
+        .header-left h1 { 
+          font-size: 32px; 
+          font-weight: bold; 
+          margin-bottom: 5px;
+        }
+        .header-right { text-align: right; }
+        .logo { 
+          font-size: 24px; 
+          font-weight: bold; 
+          margin-bottom: 5px;
+        }
+        .logo-subtitle { 
+          font-size: 14px; 
+          opacity: 0.9;
+        }
+        
+        /* Client Info Section */
+        .client-info { 
+          display: grid; 
+          grid-template-columns: 1fr 1fr; 
+          gap: 30px; 
+          margin-bottom: 30px;
+        }
+        .info-column { 
+          background: #f8f9fa; 
+          padding: 20px; 
+          border-radius: 8px;
+          border-left: 4px solid #3498db;
+        }
+        .info-item { 
+          display: flex; 
+          margin-bottom: 12px;
+          align-items: center;
+        }
+        .info-label { 
+          font-weight: 600; 
+          color: #2c3e50;
+          min-width: 140px;
+          font-size: 14px;
+        }
+        .info-value { 
+          color: #34495e;
+          font-size: 14px;
+        }
+        
+        /* Products Table */
+        .products-section { margin-bottom: 30px; }
+        .section-title { 
+          font-size: 18px; 
+          font-weight: bold; 
+          color: #2c3e50;
+          margin-bottom: 15px;
+          padding-bottom: 8px;
+          border-bottom: 2px solid #3498db;
+        }
+        
+        .products-table { 
+          width: 100%; 
+          border-collapse: collapse; 
+          background: white;
+          border-radius: 8px;
+          overflow: hidden;
+          box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .products-table th { 
+          background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+          color: white;
+          padding: 15px 12px;
+          text-align: left;
+          font-weight: 600;
+          font-size: 13px;
+        }
+        .products-table td { 
+          padding: 12px;
+          border-bottom: 1px solid #ecf0f1;
+          font-size: 13px;
+        }
+        .products-table tbody tr:hover { 
+          background-color: #f8f9fa;
+        }
+        .products-table tbody tr:last-child td { 
+          border-bottom: none;
+        }
+        
+        /* Totals Section */
+        .totals-section { 
+          background: #f8f9fa; 
+          padding: 20px; 
+          border-radius: 8px;
+          border-left: 4px solid #27ae60;
+        }
+        .totals-grid { 
+          display: grid; 
+          grid-template-columns: 1fr 1fr; 
+          gap: 20px;
+        }
+        .total-item { 
+          display: flex; 
+          justify-content: space-between; 
+          margin-bottom: 8px;
+          padding: 8px 0;
+        }
+        .total-label { 
+          font-weight: 600; 
+          color: #2c3e50;
+        }
+        .total-value { 
+          color: #34495e;
+          font-weight: 500;
+        }
+        .total-final { 
+          border-top: 2px solid #27ae60;
+          padding-top: 12px;
+          margin-top: 12px;
+          font-size: 16px;
+          font-weight: bold;
+          color: #27ae60;
+        }
+        
+        /* Footer */
+        .footer { 
+          text-align: center; 
+          margin-top: 30px; 
+          padding: 20px;
+          color: #7f8c8d;
+          font-size: 14px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+          .client-info { grid-template-columns: 1fr; }
+          .totals-grid { grid-template-columns: 1fr; }
+          .header { flex-direction: column; text-align: center; }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <!-- Header -->
+        <div class="header">
+          <div class="header-left">
+            <h1>COTIZACIÓN</h1>
+          </div>
+          <div class="header-right">
+            <div class="logo">fokuss</div>
+            <div class="logo-subtitle">ilumina</div>
+          </div>
+        </div>
+        
+        <!-- Client Information -->
+        <div class="client-info">
+          <div class="info-column">
+            <div class="info-item">
+              <span class="info-label">Fecha:</span>
+              <span class="info-value">${formatDate(quote.created_at)}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Nombre o razón social:</span>
+              <span class="info-value">${quote.cliente_nombre || 'N/A'}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Cédula o NIT:</span>
+              <span class="info-value">${quote.cliente_documento || 'N/A'}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Asesor:</span>
+              <span class="info-value">${quote.asesor_nombre || 'N/A'}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Vigencia de la cotización:</span>
+              <span class="info-value">${formatDate(quote.fecha_vencimiento)}</span>
+            </div>
+          </div>
+          
+          <div class="info-column">
+            <div class="info-item">
+              <span class="info-label">Número de cotización:</span>
+              <span class="info-value">CT-${quote.id}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Celular:</span>
+              <span class="info-value">${quote.cliente_telefono || 'N/A'}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Correo:</span>
+              <span class="info-value">${quote.cliente_email || 'N/A'}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Canal o tienda:</span>
+              <span class="info-value">${quote.unidad_negocio || 'N/A'}</span>
+            </div>
+            <div class="info-item">
+              <span class="info-label">Forma de Pago:</span>
+              <span class="info-value">${quote.forma_pago_nombre || 'N/A'}</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Products Section -->
+        <div class="products-section">
+          <h2 class="section-title">Productos Cotizados</h2>
+          <table class="products-table">
+            <thead>
+              <tr>
+                <th>Espacio</th>
+                <th>Código</th>
+                <th>Nombre</th>
+                <th>Descripción</th>
+                <th>Cantidad</th>
+                <th>Precio Unitario</th>
+                <th>Descuento</th>
+                <th>Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${products.map(product => `
+                <tr>
+                  <td>${product.espacio || 'General'}</td>
+                  <td>${product.product_code || 'N/A'}</td>
+                  <td>${product.product_name || 'N/A'}</td>
+                  <td>${product.product_description || 'N/A'}</td>
+                  <td>${product.quantity || 0}</td>
+                  <td>${formatCurrency(product.unit_price)}</td>
+                  <td>0%</td>
+                  <td>${formatCurrency(product.total_price)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        
+        <!-- Totals Section -->
+        <div class="totals-section">
+          <h2 class="section-title">Resumen Financiero</h2>
+          <div class="totals-grid">
+            <div>
+              <div class="total-item">
+                <span class="total-label">Subtotal:</span>
+                <span class="total-value">${formatCurrency(quote.subtotal)}</span>
+              </div>
+              <div class="total-item">
+                <span class="total-label">Descuento:</span>
+                <span class="total-value">${formatCurrency(quote.descuento_value)}</span>
+              </div>
+            </div>
+            <div>
+              <div class="total-item">
+                <span class="total-label">IVA:</span>
+                <span class="total-value">${formatCurrency(quote.iva)}</span>
+              </div>
+              <div class="total-item">
+                <span class="total-label">Flete:</span>
+                <span class="total-value">${formatCurrency(quote.flete)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="total-item total-final">
+            <span class="total-label">TOTAL:</span>
+            <span class="total-value">${formatCurrency(quote.total)}</span>
+          </div>
+        </div>
+        
+        <!-- Footer -->
+        <div class="footer">
+          <p>www.lamparasfokuss.com</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
 }
