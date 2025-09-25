@@ -1006,12 +1006,11 @@ export async function createQuote(req, res) {
             quantity,
             unit_price,
             total_price,
-            descuento,
             created_by,
             updated_by,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
 
         for (const product of products) {
@@ -1026,7 +1025,6 @@ export async function createQuote(req, res) {
             parseFloat(product.cantidad),
             parseFloat(product.precio),
             productTotal,
-            parseFloat(product.descuento) || 0, // Agregar descuento
             req.user.id, // created_by
             req.user.id  // updated_by
           ]);
@@ -1044,7 +1042,6 @@ export async function createQuote(req, res) {
                 parseFloat(componente.cantidad),
                 parseFloat(componente.precio),
                 componenteTotal,
-                0, // Los componentes hijos no tienen descuento individual
                 req.user.id, // created_by
                 req.user.id  // updated_by
               ]);
@@ -1268,12 +1265,11 @@ export async function updateQuote(req, res) {
             quantity,
             unit_price,
             total_price,
-            descuento,
             created_by,
             updated_by,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
 
         for (const product of products) {
@@ -1288,7 +1284,6 @@ export async function updateQuote(req, res) {
             parseFloat(product.cantidad),
             parseFloat(product.precio),
             productTotal,
-            parseFloat(product.descuento) || 0, // Agregar descuento
             req.user.id,
             req.user.id
           ]);
@@ -1306,7 +1301,6 @@ export async function updateQuote(req, res) {
                 parseFloat(componente.cantidad),
                 parseFloat(componente.precio),
                 componenteTotal,
-                0, // Los componentes hijos no tienen descuento individual
                 req.user.id,
                 req.user.id
               ]);
