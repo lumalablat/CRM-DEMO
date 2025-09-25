@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { quotesStoreService } from '../services/quotesStoreService';
 import { clientService } from '../services/api';
+import { sagQueryService } from '../services/sagQueryService';
+import ProductForm from './ProductForm';
 import { toast } from 'react-hot-toast';
 import { 
   FiX, 
@@ -13,7 +15,11 @@ import {
   FiPercent,
   FiFileText,
   FiPlus,
-  FiSearch
+  FiSearch,
+  FiPackage,
+  FiDollarSign,
+  FiTrash2,
+  FiEdit3
 } from 'react-icons/fi';
 
 const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
@@ -34,9 +40,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
     tiempo_entrega: '',
     direccion_entrega: '',
     ciudad_entrega: '',
-    tipo_inmueble: '',
-    descuento: '',
-    notas: ''
+    tipo_inmueble: ''
   });
 
   // Estados para opciones de select
@@ -49,6 +53,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
     ciudades: [],
     tiposInmueble: []
   });
+  
 
   // Estados para búsquedas
   const [clientSearch, setClientSearch] = useState('');
@@ -58,17 +63,65 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
   const [filteredClients, setFilteredClients] = useState([]);
   const [isSearchingClients, setIsSearchingClients] = useState(false);
 
+  // Estados para el formulario de productos
+  const [productos, setProductos] = useState([]);
+  const [financialData, setFinancialData] = useState({
+    flete: 0,
+    descuentoValue: 0,
+    iva: 0,
+    total: 0
+  });
+  const [espacios, setEspacios] = useState([]);
+
+  // Función para manejar cambios en productos
+  const handleProductosChange = useCallback((nuevosProductos) => {
+    setProductos(nuevosProductos);
+  }, []);
+
+  // Función para manejar cambios en datos financieros
+  const handleFinancialDataChange = useCallback((data) => {
+    setFinancialData(data);
+  }, []);
+
   useEffect(() => {
     if (isOpen) {
-      // Calcular fecha de vencimiento (15 días después)
-      const fechaVencimiento = new Date();
-      fechaVencimiento.setDate(fechaVencimiento.getDate() + 15);
-      setFormData(prev => ({
-        ...prev,
-        fecha_vencimiento: fechaVencimiento.toISOString().split('T')[0]
-      }));
+      // Solo reiniciar datos si no hay productos agregados (primera vez que se abre)
+      if (productos.length === 0) {
+        // Calcular fecha de vencimiento (15 días después)
+        const fechaVencimiento = new Date();
+        fechaVencimiento.setDate(fechaVencimiento.getDate() + 15);
+        setFormData(prev => ({
+          ...prev,
+          fecha_vencimiento: fechaVencimiento.toISOString().split('T')[0]
+        }));
+      }
       
       loadOptions();
+      loadEspacios();
+    } else {
+      // Solo limpiar datos cuando se cierra el modal completamente
+      setProductos([]);
+      setFinancialData({
+        flete: 0,
+        descuentoValue: 0,
+        iva: 0,
+        total: 0
+      });
+      setFormData({
+        client_id: '',
+        fecha_cotizacion: new Date().toLocaleDateString('es-CO'),
+        fecha_vencimiento: '',
+        unidad_negocio: '',
+        asesor_asignado: user?.full_name || '',
+        tipo_referidos: '',
+        referido: '',
+        centro_costo: '',
+        forma_pago: '',
+        tiempo_entrega: '',
+        direccion_entrega: '',
+        ciudad_entrega: '',
+        tipo_inmueble: ''
+      });
     }
   }, [isOpen]);
 
@@ -119,6 +172,13 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
         tiposInmueble: tiposInmuebleRes.data?.length || 0
       });
 
+      // Debug específico para ciudades
+      if (ciudadesRes.data) {
+        console.log('🔍 Debug - Ciudades cargadas:', ciudadesRes.data.length);
+      } else {
+        console.log('❌ Debug - No se cargaron ciudades:', ciudadesRes);
+      }
+
       // Debug específico para clientes
       if (clientsRes.data) {
         console.log('🔍 Debug - Clientes cargados:', clientsRes.data.map(c => ({ id: c.id, nombre: c.nombre, estado: c.estado })));
@@ -143,6 +203,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
         }
       }
 
+
       setOptions({
         clients: clientsRes.data || [],
         tiposReferidos: tiposReferidosRes.data || [],
@@ -154,7 +215,23 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
       });
     } catch (error) {
       console.error('Error cargando opciones:', error);
-      toast.error('Error cargando opciones del formulario');
+      
+      // Manejo específico de errores por tipo de opción
+      if (error.response?.status === 401) {
+        toast.error('Sesión expirada. Por favor, inicie sesión nuevamente.');
+      } else if (error.response?.status === 500) {
+        toast.error('Error del servidor. Por favor, intente nuevamente.');
+      } else {
+        toast.error('Error cargando opciones del formulario');
+      }
+      
+      // Establecer valores por defecto para evitar errores
+      setOptions(prev => ({
+        ...prev,
+        ciudades: prev.ciudades.length > 0 ? prev.ciudades : [],
+        centrosCosto: prev.centrosCosto.length > 0 ? prev.centrosCosto : [],
+        formasPago: prev.formasPago.length > 0 ? prev.formasPago : []
+      }));
     }
   };
 
@@ -196,6 +273,32 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
     } finally {
       setIsSearchingClients(false);
     }
+  };
+
+  // Función para cargar espacios disponibles
+  const loadEspacios = async () => {
+    try {
+      const response = await sagQueryService.getEspacios();
+      setEspacios(response.data || []);
+    } catch (error) {
+      console.error('Error cargando espacios:', error);
+      toast.error('Error cargando espacios disponibles');
+    }
+  };
+
+  // Función para validar si la información del cliente está completa
+  const isClientInfoComplete = () => {
+    return !!(
+      formData.client_id &&
+      formData.fecha_vencimiento &&
+      formData.unidad_negocio &&
+      formData.centro_costo &&
+      formData.forma_pago &&
+      formData.tiempo_entrega &&
+      formData.direccion_entrega &&
+      formData.ciudad_entrega &&
+      formData.tipo_inmueble
+    );
   };
 
   const handleSubmit = async (e) => {
@@ -244,22 +347,27 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
       
       // Preparar datos para envío
       const quoteData = {
-        client_id: formData.client_id,
+        client_id: parseInt(formData.client_id),
         fecha_vencimiento: formData.fecha_vencimiento,
         unidad_negocio: formData.unidad_negocio,
-        tipo_referidos: formData.tipo_referidos || null,
-        referido: formData.referido || null,
-        centro_costo: formData.centro_costo,
-        forma_pago: formData.forma_pago,
+        tipo_referidos: formData.tipo_referidos ? parseInt(formData.tipo_referidos) : null,
+        referido: formData.referido ? parseInt(formData.referido) : null,
+        centro_costo: parseInt(formData.centro_costo),
+        forma_pago: parseInt(formData.forma_pago),
         tiempo_entrega: parseInt(formData.tiempo_entrega),
         direccion_entrega: formData.direccion_entrega,
         ciudad_entrega: formData.ciudad_entrega,
-        tipo_inmueble: formData.tipo_inmueble,
-        descuento: formData.descuento ? parseFloat(formData.descuento) / 100 : null,
-        nota_despacho: formData.notas || null,
-        estado: 6, // Estado para cotizaciones nuevas
-        converted_to_order: 0
+        tipo_inmueble: parseInt(formData.tipo_inmueble),
+        // estado se maneja en el backend
+        converted_to_order: 0,
+        products: productos, // Incluir productos en la cotización
+        // Campos financieros
+        descuento: financialData.descuentoValue,
+        financialData: financialData // Incluir todos los datos financieros
       };
+
+      console.log('🔍 Debug Frontend - Datos a enviar:', JSON.stringify(quoteData, null, 2));
+      console.log('🔍 Debug Frontend - Productos:', productos);
 
       await quotesStoreService.createQuote(quoteData);
       onSuccess();
@@ -280,7 +388,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
+      <div className="bg-white rounded-lg shadow-xl w-full max-w-7xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-900">
@@ -329,7 +437,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
-          {activeTab === 1 && (
+          <div className={activeTab === 1 ? 'block' : 'hidden'}>
             <div className="space-y-6">
               {/* Fila 1: Cliente y Fecha Cotización */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -605,11 +713,15 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                     required
                   >
                     <option value="">Seleccionar...</option>
-                    {options.ciudades.map((ciudad) => (
-                      <option key={ciudad.id} value={ciudad.name}>
-                        {ciudad.name}
-                      </option>
-                    ))}
+                    {options.ciudades.length > 0 ? (
+                      options.ciudades.map((ciudad) => (
+                        <option key={ciudad.id} value={ciudad.name}>
+                          {ciudad.name}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="" disabled>No hay ciudades disponibles</option>
+                    )}
                   </select>
                 </div>
 
@@ -634,48 +746,16 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
                 </div>
               </div>
 
-              {/* Fila 8: Descuento y Notas */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    <FiPercent className="inline h-4 w-4 mr-2" />
-                    Descuento
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="100"
-                    value={formData.descuento}
-                    onChange={(e) => handleInputChange('descuento', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    <FiFileText className="inline h-4 w-4 mr-2" />
-                    Notas
-                  </label>
-                  <textarea
-                    value={formData.notas}
-                    onChange={(e) => handleInputChange('notas', e.target.value)}
-                    rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
-                  />
-                </div>
-              </div>
             </div>
-          )}
+          </div>
 
-          {activeTab === 2 && (
-            <div className="text-center py-12">
-              <FiFileText className="mx-auto h-12 w-12 text-gray-400" />
-              <h3 className="mt-2 text-sm font-medium text-gray-900">Productos</h3>
-              <p className="mt-1 text-sm text-gray-500">
-                La funcionalidad de productos estará disponible próximamente.
-              </p>
-            </div>
-          )}
+          <div className={activeTab === 2 ? 'block' : 'hidden'}>
+            <ProductForm 
+              espacios={espacios} 
+              onProductosChange={handleProductosChange}
+              onFinancialDataChange={handleFinancialDataChange}
+            />
+          </div>
 
             </form>
           )}
@@ -693,7 +773,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
           </button>
           <button
             type="submit"
-            disabled={loading || activeTab !== 1}
+            disabled={loading || !isClientInfoComplete() || productos.length === 0}
             onClick={handleSubmit}
             className="px-4 py-2 text-sm font-medium text-white bg-lime-600 border border-transparent rounded-md hover:bg-lime-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-lime-500 disabled:opacity-50 flex items-center space-x-2"
           >

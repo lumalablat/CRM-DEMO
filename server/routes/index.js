@@ -17,6 +17,7 @@ import marketingRoutes from './marketing.routes.js';
 import pqrsRoutes from './pqrs.routes.js';
 import installationsRoutes from './installations.routes.js';
 import sagIntegrationRoutes from './sagIntegration.routes.js';
+import sagQueryRoutes from './sagQuery.routes.js';
 import cleanupRoutes from './cleanup.routes.js';
 
 const router = express.Router();
@@ -39,6 +40,7 @@ router.use('/marketing', marketingRoutes);
 router.use('/pqrs', pqrsRoutes);
 router.use('/installations', installationsRoutes);
 router.use('/sag', sagIntegrationRoutes);
+router.use('/sag-query', sagQueryRoutes);
 router.use('/cleanup', cleanupRoutes);
 
 export default router;

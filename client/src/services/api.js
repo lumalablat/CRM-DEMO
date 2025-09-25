@@ -21,15 +21,19 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000, // 10 segundos de timeout
+  timeout: 30000, // 30 segundos de timeout para consultas complejas
 });
 
 // Request interceptor to add auth token
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
+    console.log('🔍 Debug - Token encontrado:', token ? 'Sí' : 'No');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+      console.log('🔍 Debug - Header Authorization agregado');
+    } else {
+      console.warn('⚠️ No se encontró token de autenticación');
     }
     return config;
   },
@@ -38,9 +42,19 @@ api.interceptors.request.use(
   }
 );
 
-// Response interceptor to handle auth errors
+// Response interceptor to handle auth errors and string responses
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Si response.data es un string, intentar parsearlo como JSON
+    if (typeof response.data === 'string') {
+      try {
+        response.data = JSON.parse(response.data);
+      } catch (parseError) {
+        console.warn('No se pudo parsear response.data como JSON:', parseError);
+      }
+    }
+    return response;
+  },
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('token');

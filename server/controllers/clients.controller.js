@@ -598,7 +598,10 @@ export async function toggleClientStatus(req, res) {
 // Obtener ciudades únicas para filtros
 export async function getCities(req, res) {
   try {
-    const cities = await query(`
+    console.log('🔍 Debug - Obteniendo ciudades...');
+    
+    // Obtener ciudades de clientes existentes
+    let cities = await query(`
       SELECT DISTINCT c.dane_code as id, c.name 
       FROM cities c
       INNER JOIN clients cl ON c.dane_code = cl.ciudad
@@ -609,6 +612,25 @@ export async function getCities(req, res) {
       ORDER BY c.name ASC
     `);
     
+    console.log('🔍 Debug - Ciudades de clientes encontradas:', cities.length);
+    
+    // Si no hay ciudades de clientes, obtener todas las ciudades disponibles
+    if (cities.length === 0) {
+      console.log('🔍 Debug - No se encontraron ciudades de clientes, obteniendo todas las ciudades...');
+      cities = await query(`
+        SELECT DISTINCT c.dane_code as id, c.name 
+        FROM cities c
+        WHERE c.name IS NOT NULL
+          AND TRIM(c.name) != ''
+        ORDER BY c.name ASC
+        LIMIT 100
+      `);
+      console.log('🔍 Debug - Ciudades alternativas encontradas:', cities.length);
+    }
+    
+    console.log('🔍 Debug - Ciudades encontradas en BD:', cities.length);
+    console.log('🔍 Debug - Primeras 5 ciudades:', cities.slice(0, 5));
+    
     // Filtrar y validar en el servidor también
     const validCities = cities
       .filter(city => city && city.name && typeof city.name === 'string' && city.name.trim())
@@ -618,7 +640,13 @@ export async function getCities(req, res) {
         id: city.id 
       }));
     
-    res.json(validCities);
+    console.log('🔍 Debug - Ciudades válidas después del filtro:', validCities.length);
+    console.log('🔍 Debug - Primeras 3 ciudades válidas:', validCities.slice(0, 3));
+    
+    res.json({
+      success: true,
+      data: validCities
+    });
   } catch (error) {
     console.error('Error getting cities:', error);
     res.status(500).json({ message: 'Error al obtener ciudades' });
@@ -883,10 +911,17 @@ export async function getCostCenters(req, res) {
       FROM cost_center 
       ORDER BY nombre ASC
     `);
-    res.json(costCenters);
+    res.json({
+      success: true,
+      data: costCenters
+    });
   } catch (error) {
     console.error('Error fetching cost centers:', error);
-    res.status(500).json({ message: 'Error al obtener centros de costo' });
+    res.status(500).json({
+      success: false,
+      message: 'Error al obtener centros de costo',
+      error: error.message
+    });
   }
 }
 

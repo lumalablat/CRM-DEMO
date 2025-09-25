@@ -52,10 +52,45 @@ export const quotesStoreService = {
   // Obtener una cotización específica
   async getQuote(id) {
     try {
+      console.log('🔍 Debug - Llamando API con ID:', id);
       const response = await api.get(`/quotes-store/${id}`);
+      console.log('🔍 Debug - Respuesta completa de axios:', response);
+      console.log('🔍 Debug - response.data:', response.data);
+      console.log('🔍 Debug - Tipo de response.data:', typeof response.data);
+      
+      // Verificar si response.data es una string que necesita ser parseada
+      if (typeof response.data === 'string') {
+        // Verificar si es HTML (error del servidor)
+        if (response.data.trim().startsWith('<!doctype') || response.data.trim().startsWith('<html')) {
+          console.error('❌ El servidor devolvió HTML en lugar de JSON:', response.data.substring(0, 200));
+          throw new Error('El servidor devolvió una página de error. Verifique que el endpoint esté funcionando correctamente.');
+        }
+        
+        console.log('🔍 Debug - Parseando string JSON...');
+        try {
+          return JSON.parse(response.data);
+        } catch (parseError) {
+          console.error('❌ Error parseando JSON:', parseError);
+          console.error('❌ Contenido recibido:', response.data.substring(0, 500));
+          throw new Error('Error parseando la respuesta del servidor');
+        }
+      }
+      
       return response.data;
     } catch (error) {
       console.error('Error obteniendo cotización:', error);
+      
+      // Si es un error de red o del servidor, proporcionar un mensaje más claro
+      if (error.response?.status === 401) {
+        throw new Error('Sesión expirada. Por favor, inicie sesión nuevamente.');
+      } else if (error.response?.status === 404) {
+        throw new Error('Cotización no encontrada.');
+      } else if (error.response?.status >= 500) {
+        throw new Error('Error del servidor. Por favor, intente nuevamente.');
+      } else if (error.message.includes('Network Error')) {
+        throw new Error('Error de conexión. Verifique que el servidor esté funcionando.');
+      }
+      
       throw error;
     }
   },
@@ -67,6 +102,17 @@ export const quotesStoreService = {
       return response.data;
     } catch (error) {
       console.error('Error creando cotización:', error);
+      throw error;
+    }
+  },
+
+  // Obtener productos de una cotización
+  async getQuoteProducts(quoteId) {
+    try {
+      const response = await api.get(`/quotes-store/${quoteId}/products`);
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo productos de cotización:', error);
       throw error;
     }
   },

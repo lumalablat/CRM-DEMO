@@ -4,6 +4,7 @@ import { quotesStoreService } from '../services/quotesStoreService';
 import { toast } from 'react-hot-toast';
 import AdvancedFiltersQuotes from '../components/AdvancedFiltersQuotes';
 import CreateQuoteModal from '../components/CreateQuoteModal';
+import EditQuoteModal from '../components/EditQuoteModal';
 import { 
   FiEdit3, 
   FiX, 
@@ -57,6 +58,7 @@ export default function CotizacionesTienda() {
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [showAnularModal, setShowAnularModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [editingQuoteId, setEditingQuoteId] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedCotizacion, setSelectedCotizacion] = useState(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -135,8 +137,18 @@ export default function CotizacionesTienda() {
         });
       }
     } catch (error) {
-      toast.error('Error cargando cotizaciones');
       console.error('Error:', error);
+      
+      // Manejo específico de errores de timeout
+      if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
+        toast.error('La consulta está tardando más de lo esperado. Por favor, intente nuevamente o use filtros más específicos.');
+      } else if (error.response?.status === 500) {
+        toast.error('Error interno del servidor. Por favor, intente nuevamente en unos minutos.');
+      } else if (error.response?.status === 404) {
+        toast.error('No se encontraron cotizaciones con los criterios especificados.');
+      } else {
+        toast.error('Error cargando cotizaciones. Verifique su conexión e intente nuevamente.');
+      }
     } finally {
       setLoading(false);
     }
@@ -176,6 +188,14 @@ export default function CotizacionesTienda() {
       });
     } catch (error) {
       console.error('Error cargando estadísticas:', error);
+      
+      // Manejo específico de errores de timeout para estadísticas
+      if (error.code === 'ECONNABORTED' || error.message.includes('timeout')) {
+        console.warn('Timeout cargando estadísticas - usando valores por defecto');
+        // No mostrar toast para estadísticas ya que no es crítico
+      } else {
+        console.error('Error cargando estadísticas:', error);
+      }
     }
   };
 
@@ -287,6 +307,7 @@ export default function CotizacionesTienda() {
 
   const handleEdit = (cotizacion) => {
     setSelectedCotizacion(cotizacion);
+    setEditingQuoteId(cotizacion.id);
     setShowEditModal(true);
   };
 
@@ -646,7 +667,12 @@ export default function CotizacionesTienda() {
             {isSearching ? (
               <span className="flex items-center">
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#CCFF26] mr-2"></div>
-                Buscando...
+                <span>
+                  Buscando... Las consultas complejas pueden tardar hasta 30 segundos
+                  <span className="block text-xs text-gray-500 mt-1">
+                    💡 Tip: Use filtros más específicos para acelerar la búsqueda
+                  </span>
+                </span>
               </span>
             ) : (
               <span>
@@ -673,6 +699,16 @@ export default function CotizacionesTienda() {
           <div className="text-center py-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#CCFF26] mx-auto"></div>
             <p className="text-gray-500 mt-4">Cargando cotizaciones...</p>
+            <p className="text-xs text-gray-400 mt-2">
+              Las consultas complejas pueden tardar hasta 30 segundos
+            </p>
+            <div className="mt-3 flex justify-center">
+              <div className="flex space-x-1">
+                <div className="w-2 h-2 bg-[#CCFF26] rounded-full animate-bounce"></div>
+                <div className="w-2 h-2 bg-[#CCFF26] rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
+                <div className="w-2 h-2 bg-[#CCFF26] rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+              </div>
+            </div>
           </div>
         ) : cotizaciones.length === 0 ? (
           <div className="text-center py-12">
@@ -691,6 +727,9 @@ export default function CotizacionesTienda() {
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     No. Cotización
+                  </th>
+                  <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-32">
+                    Acciones
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Cliente
@@ -719,9 +758,6 @@ export default function CotizacionesTienda() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Motivo Anulación
                   </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Acciones
-                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -729,6 +765,28 @@ export default function CotizacionesTienda() {
                   <tr key={`${cotizacion.id}-${index}`} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                       {cotizacion.id}
+                    </td>
+                    <td className="px-2 py-4 whitespace-nowrap text-center text-sm font-medium w-32">
+                      <div className="flex justify-center space-x-1">
+                        <button
+                          onClick={() => handleEdit(cotizacion)}
+                          className="px-1 py-1 text-xs bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200 flex items-center space-x-1"
+                          title="Editar cotización"
+                        >
+                          <FiEdit3 className="h-3 w-3" />
+                          <span>Editar</span>
+                        </button>
+                        {cotizacion.estado !== 'Anulada' && (
+                          <button
+                            onClick={() => handleAnularClick(cotizacion)}
+                            className="px-1 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md transition-all duration-200 flex items-center space-x-1"
+                            title="Anular cotización"
+                          >
+                            <FiX className="h-3 w-3" />
+                            <span>Anular</span>
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {cotizacion.cliente}
@@ -760,28 +818,6 @@ export default function CotizacionesTienda() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {cotizacion.motivo_anulacion || '-'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-medium">
-                      <div className="flex justify-center space-x-2">
-                        <button
-                          onClick={() => handleEdit(cotizacion)}
-                          className="px-2 py-1 text-xs bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200 flex items-center space-x-1"
-                          title="Editar cotización"
-                        >
-                          <FiEdit3 className="h-3 w-3" />
-                          <span>Editar</span>
-                        </button>
-                        {cotizacion.estado !== 'Anulada' && (
-                          <button
-                            onClick={() => handleAnularClick(cotizacion)}
-                            className="px-2 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md transition-all duration-200 flex items-center space-x-1"
-                            title="Anular cotización"
-                          >
-                            <FiX className="h-3 w-3" />
-                            <span>Anular</span>
-                          </button>
-                        )}
-                      </div>
                     </td>
                   </tr>
                 ))}
@@ -928,26 +964,25 @@ export default function CotizacionesTienda() {
         </div>
       )}
 
-      {/* Modal de Edición - Placeholder */}
-      {showEditModal && selectedCotizacion && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-6 border-b border-gray-200">
-              <h3 className="text-lg font-medium text-gray-900">
-                Editar Cotización #{selectedCotizacion.id}
-              </h3>
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <FiX className="h-6 w-6" />
-              </button>
-            </div>
-            <div className="p-6">
-              <p className="text-gray-600">Funcionalidad de edición en desarrollo...</p>
-            </div>
-          </div>
-        </div>
+      {/* Modal de Edición */}
+      {showEditModal && editingQuoteId && (
+        <EditQuoteModal 
+          isOpen={showEditModal}
+          onClose={() => {
+            setShowEditModal(false);
+            setEditingQuoteId(null);
+            setSelectedCotizacion(null);
+          }}
+          onSuccess={() => {
+            setShowEditModal(false);
+            setEditingQuoteId(null);
+            setSelectedCotizacion(null);
+            loadCotizaciones(searchTerm, filters);
+            loadStats(searchTerm, filters);
+            toast.success('Cotización actualizada exitosamente');
+          }}
+          quoteId={editingQuoteId}
+        />
       )}
 
       {/* Modal de Creación de Cotización */}

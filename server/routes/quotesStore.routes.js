@@ -22,11 +22,20 @@ router.get('/referidos', quotesStoreController.getReferidos);
 router.get('/formas-pago', quotesStoreController.getFormasPago);
 router.get('/tipos-inmueble', quotesStoreController.getTiposInmueble);
 
+// Exportar cotizaciones a Excel (debe estar antes de /:id)
+router.get('/export/excel', quotesStoreController.exportQuotes);
+
+// Obtener una cotización específica
+router.get('/:id', quotesStoreController.getQuote);
+
+// Obtener productos de una cotización específica
+router.get('/:id/products', quotesStoreController.getQuoteProducts);
+
 // Crear nueva cotización
 router.post('/', quotesStoreController.createQuote);
 
-// Exportar cotizaciones a Excel
-router.get('/export/excel', quotesStoreController.exportQuotes);
+// Actualizar cotización existente
+router.put('/:id', quotesStoreController.updateQuote);
 
 // Anular cotización (solo admins)
 router.put('/:id/anular', authorize('admin'), quotesStoreController.anularQuote);

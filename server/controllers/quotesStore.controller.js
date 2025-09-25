@@ -1,4 +1,4 @@
-import { query } from '../config/db.js';
+import { query, default as pool } from '../config/db.js';
 import XLSX from 'xlsx';
 
 // Obtener cotizaciones de tienda con filtros y paginación
@@ -131,19 +131,19 @@ export async function getQuotes(req, res) {
     
     const whereClause = whereConditions.length > 0 ? 'WHERE ' + whereConditions.join(' AND ') : '';
     
-    // Consulta principal con paginación
+    // Consulta principal con paginación optimizada
     const quotesQuery = `
       SELECT 
         quotes.id,
-        clients.nombre as cliente,
-        quotes.total,
+        COALESCE(clients.nombre, 'Cliente no encontrado') as cliente,
+        COALESCE(quotes.total, 0) as total,
         quotes.created_at,
         quotes.fecha_vencimiento,
-        users.full_name as asesor,
+        COALESCE(users.full_name, 'Usuario no encontrado') as asesor,
         quotes.unidad_negocio,
-        cost_center.nombre as centro_costo,
-        quote_status.estado,
-        types_property.tipo_inmueble,
+        COALESCE(cost_center.nombre, 'Sin centro de costo') as centro_costo,
+        COALESCE(quote_status.estado, 'Sin estado') as estado,
+        COALESCE(types_property.tipo_inmueble, 'Sin tipo') as tipo_inmueble,
         quotes.motivo_anulacion
       FROM quotes
       LEFT JOIN clients ON clients.id = quotes.client_id
@@ -152,7 +152,7 @@ export async function getQuotes(req, res) {
       LEFT JOIN quote_status ON quote_status.id = quotes.estado
       LEFT JOIN types_property ON types_property.id = quotes.tipo_inmueble_id
       ${whereClause}
-      ORDER BY quotes.created_at DESC
+      ORDER BY COALESCE(quotes.created_at, quotes.id) DESC, quotes.id DESC
       LIMIT ${parseInt(limit)} OFFSET ${parseInt(offset)}
     `;
     
@@ -161,12 +161,25 @@ export async function getQuotes(req, res) {
     
     const quotes = await query(quotesQuery, queryParams);
     
-    console.log('🔍 Debug - Query results (first 3 quotes):', quotes.slice(0, 3).map(q => ({
+    console.log('🔍 Debug - Query results (first 5 quotes):', quotes.slice(0, 5).map(q => ({
       id: q.id,
       cliente: q.cliente,
       fecha_vencimiento: q.fecha_vencimiento,
-      created_at: q.created_at
+      created_at: q.created_at,
+      estado: q.estado
     })));
+    
+    // Verificar si hay cotizaciones con estado 6 (Nueva)
+    const cotizacionesEstado6 = quotes.filter(q => q.estado === 'Nueva' || q.estado === '6');
+    if (cotizacionesEstado6.length > 0) {
+      console.log('🔍 Debug - Cotizaciones con estado 6 encontradas:', cotizacionesEstado6.map(q => ({
+        id: q.id,
+        estado: q.estado,
+        created_at: q.created_at
+      })));
+    } else {
+      console.log('🔍 Debug - No se encontraron cotizaciones con estado 6');
+    }
     
     // Consulta para contar total
     const countQuery = `
@@ -327,13 +340,15 @@ export async function getStats(req, res) {
     const statsQuery = `
       SELECT 
         COUNT(*) as total,
-        COUNT(CASE WHEN quotes.estado = 3 THEN 1 END) as convertidas,
-        COUNT(CASE WHEN quotes.estado = 2 THEN 1 END) as enProceso,
+        COUNT(CASE WHEN quotes.estado = 2 THEN 1 END) as convertidas,
+        COUNT(CASE WHEN quotes.estado = 3 THEN 1 END) as enProceso,
         COUNT(CASE WHEN quotes.estado = 4 THEN 1 END) as anuladas,
-        COALESCE(SUM(quotes.total), 0) as totalValor,
-        COALESCE(SUM(CASE WHEN quotes.estado = 3 THEN quotes.total ELSE 0 END), 0) as convertidasValor,
-        COALESCE(SUM(CASE WHEN quotes.estado = 2 THEN quotes.total ELSE 0 END), 0) as enProcesoValor,
-        COALESCE(SUM(CASE WHEN quotes.estado = 4 THEN quotes.total ELSE 0 END), 0) as anuladasValor
+        COUNT(CASE WHEN quotes.estado = 6 THEN 1 END) as nuevas,
+        COALESCE(SUM(COALESCE(quotes.total, 0)), 0) as totalValor,
+        COALESCE(SUM(CASE WHEN quotes.estado = 2 THEN COALESCE(quotes.total, 0) ELSE 0 END), 0) as convertidasValor,
+        COALESCE(SUM(CASE WHEN quotes.estado = 3 THEN COALESCE(quotes.total, 0) ELSE 0 END), 0) as enProcesoValor,
+        COALESCE(SUM(CASE WHEN quotes.estado = 4 THEN COALESCE(quotes.total, 0) ELSE 0 END), 0) as anuladasValor,
+        COALESCE(SUM(CASE WHEN quotes.estado = 6 THEN COALESCE(quotes.total, 0) ELSE 0 END), 0) as nuevasValor
       FROM quotes
       LEFT JOIN clients ON clients.id = quotes.client_id
       LEFT JOIN users ON users.id = quotes.created_by
@@ -514,6 +529,7 @@ export async function getReferidos(req, res) {
     const referidosQuery = 'SELECT * FROM lista_referidosAliados ORDER BY nombre';
     const referidos = await query(referidosQuery);
     
+    
     res.json({
       success: true,
       data: referidos
@@ -568,9 +584,135 @@ export async function getTiposInmueble(req, res) {
   }
 }
 
+// Obtener una cotización específica
+export async function getQuote(req, res) {
+  try {
+    const { id } = req.params;
+    
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de cotización requerido'
+      });
+    }
+
+    // Consulta que incluye información del cliente
+    const quoteQuery = `
+      SELECT 
+        quotes.id,
+        quotes.client_id,
+        quotes.fecha_vencimiento,
+        quotes.unidad_negocio,
+        quotes.tipo_referidos,
+        quotes.centro_costo,
+        quotes.forma_pago,
+        quotes.tiempo_entrega,
+        quotes.direccion_entrega,
+        quotes.ciudad,
+        quotes.tipo_inmueble_id,
+        quotes.descuento,
+        quotes.descuento_value,
+        quotes.nota_despacho,
+        quotes.subtotal,
+        quotes.flete,
+        quotes.subtotal_con_descuento,
+        quotes.iva,
+        quotes.total,
+        quotes.estado,
+        quotes.converted_to_order,
+        quotes.referido,
+        quotes.created_at,
+        quotes.updated_at,
+        quotes.created_by,
+        clients.nombre as cliente_nombre
+      FROM quotes
+      LEFT JOIN clients ON quotes.client_id = clients.id
+      WHERE quotes.id = ?
+    `;
+
+    const quotes = await query(quoteQuery, [id]);
+    
+    if (quotes.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Cotización no encontrada'
+      });
+    }
+
+
+    res.json({
+      success: true,
+      data: quotes[0]
+    });
+    
+  } catch (error) {
+    console.error('Error obteniendo cotización:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo cotización',
+      error: error.message
+    });
+  }
+}
+
+// Obtener productos de una cotización específica
+export async function getQuoteProducts(req, res) {
+  try {
+    const { id } = req.params;
+    
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID de cotización requerido'
+      });
+    }
+
+      const productsQuery = `
+        SELECT 
+          pq.id,
+          pq.product_code,
+          pq.product_name,
+          pq.product_description,
+          pq.quantity,
+          pq.unit_price,
+          pq.total_price,
+          0.00 as descuento,
+          pq.created_at,
+          pq.updated_at,
+          u.full_name as created_by_name,
+          ROW_NUMBER() OVER (ORDER BY pq.created_at ASC) as row_num
+        FROM products_quotes pq
+        LEFT JOIN users u ON u.id = pq.created_by
+        WHERE pq.quote_id = ?
+        ORDER BY pq.created_at ASC
+      `;
+
+    const products = await query(productsQuery, [id]);
+    
+    res.json({
+      success: true,
+      data: products
+    });
+    
+  } catch (error) {
+    console.error('Error obteniendo productos de cotización:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo productos de cotización',
+      error: error.message
+    });
+  }
+}
+
 // Crear nueva cotización
 export async function createQuote(req, res) {
   try {
+    console.log('🚀 VERSIÓN 2.0 - Controlador actualizado - Iniciando creación de cotización');
+    console.log('🔍 Debug - Datos recibidos para crear cotización:', JSON.stringify(req.body, null, 2));
+    console.log('🔍 Debug - Usuario autenticado:', req.user?.id);
+    console.log('🔍 Debug - forma_pago recibido:', req.body.forma_pago, 'tipo:', typeof req.body.forma_pago);
+    console.log('🔍 Debug - referido recibido:', req.body.referido, 'tipo:', typeof req.body.referido);
+    
     const {
       client_id,
       fecha_vencimiento,
@@ -584,7 +726,404 @@ export async function createQuote(req, res) {
       ciudad_entrega,
       tipo_inmueble,
       descuento,
-      nota_despacho
+      nota_despacho,
+      converted_to_order = 0, // Valor por defecto
+      products = [], // Array de productos
+      financialData = {} // Datos financieros del frontend
+    } = req.body;
+
+    // Validaciones básicas
+    console.log('🔍 Debug - Iniciando validaciones...');
+    
+    if (!client_id) {
+      console.log('❌ Error: client_id faltante');
+      return res.status(400).json({
+        success: false,
+        message: 'El cliente es requerido'
+      });
+    }
+
+    if (!fecha_vencimiento) {
+      console.log('❌ Error: fecha_vencimiento faltante');
+      return res.status(400).json({
+        success: false,
+        message: 'La fecha de vencimiento es requerida'
+      });
+    }
+
+    if (!unidad_negocio) {
+      console.log('❌ Error: unidad_negocio faltante');
+      return res.status(400).json({
+        success: false,
+        message: 'La unidad de negocio es requerida'
+      });
+    }
+
+    if (!centro_costo) {
+      console.log('❌ Error: centro_costo faltante');
+      return res.status(400).json({
+        success: false,
+        message: 'El centro de costos es requerido'
+      });
+    }
+
+    if (!forma_pago) {
+      console.log('❌ Error: forma_pago faltante');
+      return res.status(400).json({
+        success: false,
+        message: 'La forma de pago es requerida'
+      });
+    }
+
+    if (!tiempo_entrega || tiempo_entrega < 1 || tiempo_entrega > 30) {
+      console.log('❌ Error: tiempo_entrega inválido:', tiempo_entrega);
+      return res.status(400).json({
+        success: false,
+        message: 'El tiempo de entrega debe ser entre 1 y 30 días'
+      });
+    }
+
+    if (!direccion_entrega) {
+      console.log('❌ Error: direccion_entrega faltante');
+      return res.status(400).json({
+        success: false,
+        message: 'La dirección de entrega es requerida'
+      });
+    }
+
+    if (!ciudad_entrega) {
+      console.log('❌ Error: ciudad_entrega faltante');
+      return res.status(400).json({
+        success: false,
+        message: 'La ciudad de entrega es requerida'
+      });
+    }
+
+    if (!tipo_inmueble) {
+      console.log('❌ Error: tipo_inmueble faltante');
+      return res.status(400).json({
+        success: false,
+        message: 'El tipo de inmueble es requerido'
+      });
+    }
+
+    // Validar que haya al menos un producto
+    console.log('🔍 Debug - Validando productos:', products?.length || 0);
+    if (!products || products.length === 0) {
+      console.log('❌ Error: No hay productos en la cotización');
+      return res.status(400).json({
+        success: false,
+        message: 'Debe agregar al menos un producto a la cotización'
+      });
+    }
+
+    // Validar estructura de productos
+    console.log('🔍 Debug - Validando estructura de productos...');
+    for (const product of products) {
+      console.log('🔍 Debug - Producto:', {
+        codigo: product.codigo,
+        descripcion: product.descripcion,
+        cantidad: product.cantidad,
+        precio: product.precio
+      });
+      
+      if (!product.codigo || !product.descripcion || !product.cantidad || !product.precio) {
+        console.log('❌ Error: Producto con campos faltantes:', product);
+        return res.status(400).json({
+          success: false,
+          message: 'Cada producto debe tener código, nombre, cantidad y precio unitario'
+        });
+      }
+    }
+
+    // Calcular total de la cotización
+    const total = products.reduce((sum, product) => {
+      const productTotal = parseFloat(product.cantidad) * parseFloat(product.precio);
+      return sum + productTotal;
+    }, 0);
+
+    // Iniciar transacción
+    const connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    try {
+      // Calcular valores financieros
+      const subtotal = products.reduce((sum, product) => {
+        const productTotal = parseFloat(product.cantidad) * parseFloat(product.precio);
+        return sum + productTotal;
+      }, 0);
+
+      const flete = parseFloat(financialData.flete) || 0;
+      const descuentoValue = parseFloat(financialData.descuentoValue) || 0;
+      const subtotalConDescuento = subtotal - descuentoValue;
+      const iva = parseFloat(financialData.iva) || 0;
+      const totalFinal = subtotalConDescuento + flete + iva;
+
+      // Validar que los valores sean números válidos
+      if (isNaN(subtotal) || isNaN(flete) || isNaN(descuentoValue) || isNaN(iva) || isNaN(totalFinal)) {
+        throw new Error('Valores financieros inválidos');
+      }
+
+      console.log('🔍 Debug - Cálculos financieros:', {
+        subtotal,
+        flete,
+        descuentoValue,
+        subtotalConDescuento,
+        iva,
+        totalFinal
+      });
+
+      // Usar estado 6 para cotizaciones nuevas (la columna es INT, referencia a quote_status)
+      const estadoValue = 6; // ID 6 = 'Nueva' en quote_status
+      console.log('🔍 Debug - Usando estado: 6 (Nueva)');
+
+      // Insertar nueva cotización - Solo campos requeridos
+      const insertQuery = `
+        INSERT INTO quotes (
+          client_id,
+          fecha_vencimiento,
+          unidad_negocio,
+          tipo_referidos,
+          centro_costo,
+          forma_pago,
+          tiempo_entrega,
+          direccion_entrega,
+          ciudad,
+          tipo_inmueble_id,
+          descuento,
+          descuento_value,
+          nota_despacho,
+          subtotal,
+          flete,
+          subtotal_con_descuento,
+          iva,
+          total,
+          estado,
+          converted_to_order,
+          referido,
+          created_by,
+          updated_by,
+          created_at,
+          updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+      `;
+
+      // Convertir centro_costo a string si es necesario
+      const centroCostoStr = centro_costo ? centro_costo.toString() : null;
+      
+      // Usar forma_pago ID directamente (la columna es INT, no ENUM)
+      const formaPagoId = forma_pago !== null && forma_pago !== undefined ? parseInt(forma_pago) : 1; // Valor por defecto: ID 1 (CONTADO)
+      console.log('🔍 Debug - forma_pago ID recibido:', forma_pago, 'tipo:', typeof forma_pago);
+      console.log('🔍 Debug - forma_pago ID procesado:', formaPagoId, 'tipo:', typeof formaPagoId);
+      console.log('🔍 Debug - tipo_referidos recibido:', tipo_referidos, 'tipo:', typeof tipo_referidos);
+      console.log('🔍 Debug - referido procesado:', referido, 'tipo:', typeof referido);
+      console.log('🔍 Debug - financialData recibido:', financialData);
+      console.log('🔍 Debug - iva del financialData:', financialData.iva, 'tipo:', typeof financialData.iva);
+      console.log('🔍 Debug - tipo_referidos procesado para INSERT:', tipo_referidos || null);
+
+      const insertParams = [
+        client_id,                    // 1
+        fecha_vencimiento,           // 2
+        unidad_negocio,              // 3
+        tipo_referidos || null,      // 4 tipo_referidos
+        centroCostoStr,              // 5
+        formaPagoId,                 // 6
+        tiempo_entrega,              // 7
+        direccion_entrega,           // 8
+        ciudad_entrega,              // 9
+        tipo_inmueble,               // 10
+        descuento ?? null,           // 11
+        descuentoValue,              // 12
+        nota_despacho ?? null,       // 13
+        subtotal,                    // 14
+        flete,                       // 15
+        subtotalConDescuento,        // 16
+        iva,                         // 17
+        totalFinal,                  // 18
+        estadoValue,                 // 19
+        converted_to_order,          // 20
+        referido || null,            // 21 referido
+        req.user.id,                 // 22 created_by
+        req.user.id                  // 23 updated_by
+      ];
+
+      console.log('🔍 Debug - Parámetros de inserción:', insertParams);
+      console.log('🔍 Debug - Verificando undefined values:');
+      insertParams.forEach((param, index) => {
+        if (param === undefined) {
+          console.log(`❌ Parámetro ${index} es undefined:`, param);
+        } else {
+          console.log(`✅ Parámetro ${index} OK:`, param);
+        }
+      });
+
+      // Debug específico para campos financieros
+      console.log('🔍 Debug - Campos financieros específicos:');
+      console.log('  subtotal:', subtotal);
+      console.log('  flete:', flete);
+      console.log('  descuentoValue:', descuentoValue);
+      console.log('  subtotalConDescuento:', subtotalConDescuento);
+      console.log('  iva:', iva);
+      console.log('  totalFinal:', totalFinal);
+      console.log('  estadoValue:', estadoValue);
+      
+      // Debug adicional para identificar el problema
+      console.log('🔍 Debug - Verificando tipos de datos:');
+      insertParams.forEach((param, index) => {
+        console.log(`Parámetro ${index}: ${typeof param} = ${param}`);
+      });
+
+      console.log('🔍 Debug - Ejecutando primer INSERT en quotes...');
+      console.log('🔍 Debug - Query SQL:', insertQuery);
+      console.log('🔍 Debug - Parámetros:', insertParams);
+      
+      const results = await connection.execute(insertQuery, insertParams);
+      
+      console.log('🔍 Debug - Resultado del primer INSERT:', results);
+      console.log('🔍 Debug - results[0]:', results[0]);
+      console.log('🔍 Debug - results[0].insertId:', results[0].insertId);
+      console.log('🔍 Debug - results[0].affectedRows:', results[0].affectedRows);
+      
+      const quoteId = results[0].insertId;
+      
+      console.log('🔍 Debug - quoteId capturado:', quoteId);
+      console.log('🔍 Debug - Tipo de quoteId:', typeof quoteId);
+      console.log('✅ QuoteId capturado correctamente:', quoteId);
+      
+      if (!quoteId) {
+        console.log('❌ ERROR: quoteId es undefined o null');
+        throw new Error('No se pudo obtener el ID de la cotización creada');
+      }
+
+      // Insertar productos de la cotización
+      if (products && products.length > 0) {
+        const productInsertQuery = `
+          INSERT INTO products_quotes (
+            quote_id,
+            product_code,
+            product_name,
+            product_description,
+            quantity,
+            unit_price,
+            total_price,
+            descuento,
+            created_by,
+            updated_by,
+            created_at,
+            updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `;
+
+        for (const product of products) {
+          // Guardar producto padre
+          const productTotal = parseFloat(product.cantidad) * parseFloat(product.precio);
+          
+          await connection.execute(productInsertQuery, [
+            quoteId,
+            product.codigo,
+            product.descripcion,
+            product.nota ?? null,
+            parseFloat(product.cantidad),
+            parseFloat(product.precio),
+            productTotal,
+            parseFloat(product.descuento) || 0, // Agregar descuento
+            req.user.id, // created_by
+            req.user.id  // updated_by
+          ]);
+
+          // Guardar componentes hijos si existen
+          if (product.componentes && product.componentes.length > 0) {
+            for (const componente of product.componentes) {
+              const componenteTotal = parseFloat(componente.cantidad) * parseFloat(componente.precio);
+              
+              await connection.execute(productInsertQuery, [
+                quoteId,
+                componente.codigo,
+                componente.descripcion,
+                componente.nota ?? null,
+                parseFloat(componente.cantidad),
+                parseFloat(componente.precio),
+                componenteTotal,
+                0, // Los componentes hijos no tienen descuento individual
+                req.user.id, // created_by
+                req.user.id  // updated_by
+              ]);
+            }
+          }
+        }
+      }
+
+      // Confirmar transacción
+      await connection.commit();
+      
+      console.log('✅ Transacción confirmada exitosamente');
+      console.log('✅ Cotización creada con ID:', quoteId);
+      console.log('✅ Estado asignado:', estadoValue);
+
+      res.json({
+        success: true,
+        message: 'Cotización creada exitosamente',
+        data: {
+          id: quoteId,
+          client_id,
+          fecha_vencimiento,
+          unidad_negocio,
+          subtotal,
+          flete,
+          descuentoValue,
+          subtotalConDescuento,
+          iva,
+          total: totalFinal,
+          estado: estadoValue,
+          products_count: products.length
+        }
+      });
+
+    } catch (error) {
+      // Revertir transacción en caso de error
+      await connection.rollback();
+      throw error;
+    } finally {
+      // Liberar la conexión
+      connection.release();
+    }
+
+  } catch (error) {
+    console.error('Error creando cotización:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error creando cotización',
+      error: error.message
+    });
+  }
+}
+
+// Actualizar cotización existente
+export async function updateQuote(req, res) {
+  try {
+    console.log('🔄 Iniciando actualización de cotización');
+    console.log('🔍 Debug - ID de cotización:', req.params.id);
+    console.log('🔍 Debug - Datos recibidos:', JSON.stringify(req.body, null, 2));
+    console.log('🔍 Debug - forma_pago recibido:', req.body.forma_pago, 'tipo:', typeof req.body.forma_pago);
+    
+    const { id } = req.params;
+    const {
+      client_id,
+      fecha_vencimiento,
+      unidad_negocio,
+      tipo_referidos,
+      referido,
+      centro_costo,
+      forma_pago,
+      tiempo_entrega,
+      direccion_entrega,
+      ciudad_entrega,
+      tipo_inmueble,
+      descuento,
+      nota_despacho,
+      converted_to_order = 0,
+      products = [],
+      financialData = {}
     } = req.body;
 
     // Validaciones básicas
@@ -595,121 +1134,223 @@ export async function createQuote(req, res) {
       });
     }
 
-    if (!fecha_vencimiento) {
+    if (!products || products.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'La fecha de vencimiento es requerida'
+        message: 'Debe agregar al menos un producto a la cotización'
       });
     }
 
-    if (!unidad_negocio) {
+    // Calcular valores financieros
+    const subtotal = products.reduce((sum, product) => {
+      const productTotal = parseFloat(product.cantidad) * parseFloat(product.precio);
+      return sum + productTotal;
+    }, 0);
+
+    const flete = parseFloat(financialData.flete) || 0;
+    const descuentoValue = parseFloat(financialData.descuentoValue) || 0;
+    const subtotalConDescuento = subtotal - descuentoValue;
+    const iva = parseFloat(financialData.iva) || 0;
+    const totalFinal = subtotalConDescuento + flete + iva;
+
+    // Validar que los valores sean números válidos
+    if (isNaN(subtotal) || isNaN(flete) || isNaN(descuentoValue) || isNaN(iva) || isNaN(totalFinal)) {
       return res.status(400).json({
         success: false,
-        message: 'La unidad de negocio es requerida'
+        message: 'Valores financieros inválidos'
       });
     }
 
-    if (!centro_costo) {
-      return res.status(400).json({
-        success: false,
-        message: 'El centro de costos es requerido'
-      });
-    }
+    console.log('🔍 Debug - Cálculos financieros:', {
+      subtotal,
+      flete,
+      descuentoValue,
+      subtotalConDescuento,
+      iva,
+      totalFinal
+    });
 
-    if (!forma_pago) {
-      return res.status(400).json({
-        success: false,
-        message: 'La forma de pago es requerida'
-      });
-    }
+    // Usar estado 6 para cotizaciones nuevas (la columna es INT, referencia a quote_status)
+    // IMPORTANTE: El estado siempre debe permanecer como 'Nueva' (6) incluso al editar
+    const estadoValue = 6; // ID 6 = 'Nueva' en quote_status
+    console.log('🔍 Debug - Usando estado: 6 (Nueva) - El estado permanece como Nueva al editar');
 
-    if (!tiempo_entrega || tiempo_entrega < 1 || tiempo_entrega > 30) {
-      return res.status(400).json({
-        success: false,
-        message: 'El tiempo de entrega debe ser entre 1 y 30 días'
-      });
-    }
+    // Iniciar transacción
+    const connection = await pool.getConnection();
+    await connection.beginTransaction();
 
-    if (!direccion_entrega) {
-      return res.status(400).json({
-        success: false,
-        message: 'La dirección de entrega es requerida'
-      });
-    }
+    try {
+      // Convertir centro_costo a string si es necesario
+      const centroCostoStr = centro_costo ? centro_costo.toString() : null;
+      
+      // Usar forma_pago ID directamente (la columna es INT, no ENUM)
+      const formaPagoId = forma_pago !== null && forma_pago !== undefined ? parseInt(forma_pago) : 1; // Valor por defecto: ID 1 (CONTADO)
+      console.log('🔍 Debug Update - forma_pago ID recibido:', forma_pago, 'procesado a:', formaPagoId);
+      console.log('🔍 Debug Update - tipo_referidos recibido:', tipo_referidos, 'tipo:', typeof tipo_referidos);
+      console.log('🔍 Debug Update - financialData recibido:', financialData);
+      console.log('🔍 Debug Update - iva del financialData:', financialData.iva, 'tipo:', typeof financialData.iva);
 
-    if (!ciudad_entrega) {
-      return res.status(400).json({
-        success: false,
-        message: 'La ciudad de entrega es requerida'
-      });
-    }
+      // Actualizar cotización
+      const updateQuery = `
+        UPDATE quotes SET
+          client_id = ?,
+          fecha_vencimiento = ?,
+          unidad_negocio = ?,
+          tipo_referidos = ?,
+          centro_costo = ?,
+          forma_pago = ?,
+          tiempo_entrega = ?,
+          direccion_entrega = ?,
+          ciudad = ?,
+          tipo_inmueble_id = ?,
+          descuento = ?,
+          descuento_value = ?,
+          nota_despacho = ?,
+          subtotal = ?,
+          flete = ?,
+          subtotal_con_descuento = ?,
+          iva = ?,
+          total = ?,
+          estado = ?,
+          converted_to_order = ?,
+          updated_by = ?,
+          updated_at = NOW()
+        WHERE id = ?
+      `;
 
-    if (!tipo_inmueble) {
-      return res.status(400).json({
-        success: false,
-        message: 'El tipo de inmueble es requerido'
-      });
-    }
-
-    // Insertar nueva cotización
-    const insertQuery = `
-      INSERT INTO quotes (
+      const updateParams = [
         client_id,
         fecha_vencimiento,
         unidad_negocio,
-        tipo_referidos,
-        referido,
-        centro_costo,
-        forma_pago,
+        tipo_referidos || null,
+        centroCostoStr,
+        formaPagoId,
         tiempo_entrega,
         direccion_entrega,
         ciudad_entrega,
-        tipo_inmueble_id,
-        descuento,
-        nota_despacho,
-        estado,
+        tipo_inmueble,
+        descuento ?? null,
+        descuentoValue,
+        nota_despacho ?? null,
+        subtotal,
+        flete,
+        subtotalConDescuento,
+        iva,
+        totalFinal,
+        estadoValue,
         converted_to_order,
-        created_by,
-        updated_by,
-        created_at,
-        updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 6, 0, ?, ?, NOW(), NOW())
-    `;
+        req.user.id,
+        id
+      ];
 
-    const result = await query(insertQuery, [
-      client_id,
-      fecha_vencimiento,
-      unidad_negocio,
-      tipo_referidos || null,
-      referido || null,
-      centro_costo,
-      forma_pago,
-      tiempo_entrega,
-      direccion_entrega,
-      ciudad_entrega,
-      tipo_inmueble,
-      descuento || null,
-      nota_despacho || null,
-      req.user.id, // created_by
-      req.user.id  // updated_by
-    ]);
-
-    res.json({
-      success: true,
-      message: 'Cotización creada exitosamente',
-      data: {
-        id: result.insertId,
-        client_id,
-        fecha_vencimiento,
-        unidad_negocio
+      console.log('🔍 Debug - Ejecutando UPDATE en quotes...');
+      console.log('🔍 Debug - Query SQL:', updateQuery);
+      console.log('🔍 Debug - Parámetros:', updateParams);
+      console.log('🔍 Debug - formaPagoId específico:', formaPagoId, 'tipo:', typeof formaPagoId);
+      
+      const updateResult = await connection.execute(updateQuery, updateParams);
+      
+      if (updateResult[0].affectedRows === 0) {
+        throw new Error('Cotización no encontrada');
       }
-    });
+
+      // Eliminar productos existentes
+      await connection.execute('DELETE FROM products_quotes WHERE quote_id = ?', [id]);
+
+      // Insertar productos actualizados
+      if (products && products.length > 0) {
+        const productInsertQuery = `
+          INSERT INTO products_quotes (
+            quote_id,
+            product_code,
+            product_name,
+            product_description,
+            quantity,
+            unit_price,
+            total_price,
+            descuento,
+            created_by,
+            updated_by,
+            created_at,
+            updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        `;
+
+        for (const product of products) {
+          // Guardar producto padre
+          const productTotal = parseFloat(product.cantidad) * parseFloat(product.precio);
+          
+          await connection.execute(productInsertQuery, [
+            id,
+            product.codigo,
+            product.descripcion,
+            product.nota ?? null,
+            parseFloat(product.cantidad),
+            parseFloat(product.precio),
+            productTotal,
+            parseFloat(product.descuento) || 0, // Agregar descuento
+            req.user.id,
+            req.user.id
+          ]);
+
+          // Guardar componentes hijos si existen
+          if (product.componentes && product.componentes.length > 0) {
+            for (const componente of product.componentes) {
+              const componenteTotal = parseFloat(componente.cantidad) * parseFloat(componente.precio);
+              
+              await connection.execute(productInsertQuery, [
+                id,
+                componente.codigo,
+                componente.descripcion,
+                componente.nota ?? null,
+                parseFloat(componente.cantidad),
+                parseFloat(componente.precio),
+                componenteTotal,
+                0, // Los componentes hijos no tienen descuento individual
+                req.user.id,
+                req.user.id
+              ]);
+            }
+          }
+        }
+      }
+
+      // Confirmar transacción
+      await connection.commit();
+
+      res.json({
+        success: true,
+        message: 'Cotización actualizada exitosamente',
+        data: {
+          id: parseInt(id),
+          client_id,
+          fecha_vencimiento,
+          unidad_negocio,
+          subtotal,
+          flete,
+          descuentoValue,
+          subtotalConDescuento,
+          iva,
+          total: totalFinal,
+          estado: estadoValue,
+          products_count: products.length
+        }
+      });
+
+    } catch (error) {
+      // Revertir transacción en caso de error
+      await connection.rollback();
+      throw error;
+    } finally {
+      // Liberar la conexión
+      connection.release();
+    }
 
   } catch (error) {
-    console.error('Error creando cotización:', error);
+    console.error('Error actualizando cotización:', error);
     res.status(500).json({
       success: false,
-      message: 'Error creando cotización',
+      message: 'Error actualizando cotización',
       error: error.message
     });
   }
@@ -855,7 +1496,7 @@ export async function exportQuotes(req, res) {
       LEFT JOIN quote_status ON quotes.estado = quote_status.id 
       LEFT JOIN types_property ON types_property.id = quotes.tipo_inmueble_id 
       ${whereClause}
-      ORDER BY quotes.created_at DESC
+      ORDER BY COALESCE(quotes.created_at, quotes.id) DESC, quotes.id DESC
     `;
     
     const quotes = await query(exportSql, queryParams);
