@@ -671,9 +671,10 @@ export async function getQuoteProducts(req, res) {
       const productsQuery = `
         SELECT 
           pq.id,
+          pq.parent_id,
           pq.product_code,
           pq.product_name,
-          pq.product_description,
+          pq.notes,
           pq.quantity,
           pq.unit_price,
           pq.total_price,
@@ -685,14 +686,69 @@ export async function getQuoteProducts(req, res) {
         FROM products_quotes pq
         LEFT JOIN users u ON u.id = pq.created_by
         WHERE pq.quote_id = ?
-        ORDER BY pq.created_at ASC
+        ORDER BY pq.parent_id ASC, pq.created_at ASC
       `;
 
     const products = await query(productsQuery, [id]);
     
+    console.log(`🔍 Obteniendo productos para cotización ${id}:`, products.length, 'productos encontrados');
+    
+    // Organizar productos en estructura padre-hijo
+    const organizedProducts = [];
+    const childrenMap = new Map();
+    
+    // Primero, separar productos padre e hijos
+    const parentProducts = products.filter(p => p.parent_id === null);
+    const childProducts = products.filter(p => p.parent_id !== null);
+    
+    // Crear mapa de hijos por parent_id
+    childProducts.forEach(child => {
+      if (!childrenMap.has(child.parent_id)) {
+        childrenMap.set(child.parent_id, []);
+      }
+      childrenMap.get(child.parent_id).push(child);
+    });
+    
+    // Organizar productos padre con sus hijos
+    parentProducts.forEach(parent => {
+      const productData = {
+        id: parent.id,
+        codigo: parent.product_code,
+        descripcion: parent.product_name,
+        nota: parent.notes,
+        cantidad: parent.quantity,
+        precio: parent.unit_price,
+        total: parent.total_price,
+        descuento: parent.descuento,
+        componentes: childrenMap.get(parent.id) || []
+      };
+      
+      // Si hay componentes, formatearlos también
+      if (productData.componentes.length > 0) {
+        productData.componentes = productData.componentes.map(child => ({
+          id: child.id,
+          codigo: child.product_code,
+          descripcion: child.product_name,
+          nota: child.notes,
+          cantidad: child.quantity,
+          precio: child.unit_price,
+          total: child.total_price
+        }));
+      }
+      
+      organizedProducts.push(productData);
+    });
+    
+    console.log(`📊 Productos organizados:`, {
+      totalProductos: products.length,
+      productosPadre: parentProducts.length,
+      productosHijo: childProducts.length,
+      productosOrganizados: organizedProducts.length
+    });
+    
     res.json({
       success: true,
-      data: products
+      data: organizedProducts
     });
     
   } catch (error) {
@@ -918,9 +974,7 @@ export async function createQuote(req, res) {
       console.log('🔍 Debug - forma_pago ID procesado:', formaPagoId, 'tipo:', typeof formaPagoId);
       console.log('🔍 Debug - tipo_referidos recibido:', tipo_referidos, 'tipo:', typeof tipo_referidos);
       console.log('🔍 Debug - referido procesado:', referido, 'tipo:', typeof referido);
-      console.log('🔍 Debug - financialData recibido:', financialData);
-      console.log('🔍 Debug - iva del financialData:', financialData.iva, 'tipo:', typeof financialData.iva);
-      console.log('🔍 Debug - tipo_referidos procesado para INSERT:', tipo_referidos || null);
+      // Logs de debug removidos para mejorar rendimiento
 
       const insertParams = [
         client_id,                    // 1
@@ -958,21 +1012,9 @@ export async function createQuote(req, res) {
         }
       });
 
-      // Debug específico para campos financieros
-      console.log('🔍 Debug - Campos financieros específicos:');
-      console.log('  subtotal:', subtotal);
-      console.log('  flete:', flete);
-      console.log('  descuentoValue:', descuentoValue);
-      console.log('  subtotalConDescuento:', subtotalConDescuento);
-      console.log('  iva:', iva);
-      console.log('  totalFinal:', totalFinal);
-      console.log('  estadoValue:', estadoValue);
+      // Debug específico para campos financieros removido para mejorar rendimiento
       
-      // Debug adicional para identificar el problema
-      console.log('🔍 Debug - Verificando tipos de datos:');
-      insertParams.forEach((param, index) => {
-        console.log(`Parámetro ${index}: ${typeof param} = ${param}`);
-      });
+      // Debug adicional removido para mejorar rendimiento
 
       console.log('🔍 Debug - Ejecutando primer INSERT en quotes...');
       console.log('🔍 Debug - Query SQL:', insertQuery);
@@ -1001,9 +1043,10 @@ export async function createQuote(req, res) {
         const productInsertQuery = `
           INSERT INTO products_quotes (
             quote_id,
+            parent_id,
             product_code,
             product_name,
-            product_description,
+            notes,
             quantity,
             unit_price,
             total_price,
@@ -1011,15 +1054,16 @@ export async function createQuote(req, res) {
             updated_by,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
 
         for (const product of products) {
           // Guardar producto padre
           const productTotal = parseFloat(product.cantidad) * parseFloat(product.precio);
           
-          await connection.execute(productInsertQuery, [
+          const [parentResult] = await connection.execute(productInsertQuery, [
             quoteId,
+            null, // parent_id es NULL para productos principales
             product.codigo,
             product.descripcion,
             product.nota ?? null,
@@ -1030,6 +1074,8 @@ export async function createQuote(req, res) {
             req.user.id  // updated_by
           ]);
 
+          const parentId = parentResult.insertId;
+
           // Guardar componentes hijos si existen
           if (product.componentes && product.componentes.length > 0) {
             for (const componente of product.componentes) {
@@ -1037,6 +1083,7 @@ export async function createQuote(req, res) {
               
               await connection.execute(productInsertQuery, [
                 quoteId,
+                parentId, // parent_id apunta al producto padre
                 componente.codigo,
                 componente.descripcion,
                 componente.nota ?? null,
@@ -1260,9 +1307,10 @@ export async function updateQuote(req, res) {
         const productInsertQuery = `
           INSERT INTO products_quotes (
             quote_id,
+            parent_id,
             product_code,
             product_name,
-            product_description,
+            notes,
             quantity,
             unit_price,
             total_price,
@@ -1270,15 +1318,16 @@ export async function updateQuote(req, res) {
             updated_by,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
 
         for (const product of products) {
           // Guardar producto padre
           const productTotal = parseFloat(product.cantidad) * parseFloat(product.precio);
           
-          await connection.execute(productInsertQuery, [
+          const [parentResult] = await connection.execute(productInsertQuery, [
             id,
+            null, // parent_id es NULL para productos principales
             product.codigo,
             product.descripcion,
             product.nota ?? null,
@@ -1289,6 +1338,8 @@ export async function updateQuote(req, res) {
             req.user.id
           ]);
 
+          const parentId = parentResult.insertId;
+
           // Guardar componentes hijos si existen
           if (product.componentes && product.componentes.length > 0) {
             for (const componente of product.componentes) {
@@ -1296,6 +1347,7 @@ export async function updateQuote(req, res) {
               
               await connection.execute(productInsertQuery, [
                 id,
+                parentId, // parent_id apunta al producto padre
                 componente.codigo,
                 componente.descripcion,
                 componente.nota ?? null,
@@ -1589,7 +1641,7 @@ export const downloadQuotePDF = async (req, res) => {
       FROM products_quotes pq
       LEFT JOIN users u ON u.id = pq.created_by
       WHERE pq.quote_id = ?
-      ORDER BY pq.created_at ASC
+      ORDER BY pq.parent_id ASC, pq.created_at ASC
     `;
     
     const products = await query(productsQuery, [id]);
@@ -1695,11 +1747,21 @@ export const downloadQuotePDF = async (req, res) => {
 // Función auxiliar para generar HTML simple de la cotización (para testing)
 function generateSimpleQuoteHTML(quote, products) {
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('es-CO', {
+    // Convertir a número si es string
+    const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+    
+    // Verificar que sea un número válido
+    if (isNaN(numericAmount)) {
+      return '0,00';
+    }
+    
+    const formatted = new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'COP',
-      minimumFractionDigits: 0
-    }).format(amount || 0);
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(numericAmount || 0).replace('$', '');
+    return formatted.replace(/,/g, '|').replace(/\./g, ',').replace(/\|/g, '.');
   };
 
   const formatDate = (dateString) => {
@@ -1777,15 +1839,21 @@ function generateSimpleQuoteHTML(quote, products) {
           </tr>
         </thead>
         <tbody>
-          ${products.map(product => `
+          ${products.map(product => {
+            const isChild = product.parent_id !== null;
+            const indentClass = isChild ? 'style="padding-left: 20px; font-style: italic; color: #666;"' : '';
+            const prefix = isChild ? '└─ ' : '';
+            
+            return `
             <tr>
-              <td>${product.product_code || 'N/A'}</td>
-              <td>${product.product_name || 'N/A'}</td>
-              <td>${product.quantity || 0}</td>
-              <td>${formatCurrency(product.unit_price)}</td>
-              <td>${formatCurrency(product.total_price)}</td>
+              <td ${indentClass}>${prefix}${product.product_code || 'N/A'}</td>
+              <td ${indentClass}>${product.product_name || 'N/A'}</td>
+              <td ${indentClass}>${product.quantity || 0}</td>
+              <td ${indentClass}>${formatCurrency(product.unit_price)}</td>
+              <td ${indentClass}>${formatCurrency(product.total_price)}</td>
             </tr>
-          `).join('')}
+            `;
+          }).join('')}
         </tbody>
       </table>
       
@@ -1819,11 +1887,21 @@ function generateSimpleQuoteHTML(quote, products) {
 // Función auxiliar para generar HTML de la cotización
 function generateQuoteHTML(quote, products) {
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('es-CO', {
+    // Convertir a número si es string
+    const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+    
+    // Verificar que sea un número válido
+    if (isNaN(numericAmount)) {
+      return '0,00';
+    }
+    
+    const formatted = new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'COP',
-      minimumFractionDigits: 0
-    }).format(amount || 0);
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(numericAmount || 0).replace('$', '');
+    return formatted.replace(/,/g, '|').replace(/\./g, ',').replace(/\|/g, '.');
   };
 
   const formatDate = (dateString) => {

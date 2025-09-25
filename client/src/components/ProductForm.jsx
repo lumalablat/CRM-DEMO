@@ -24,6 +24,25 @@ function debounce(func, wait) {
   };
 }
 
+// Función para formatear moneda en formato colombiano
+function formatCurrencyColombian(amount) {
+  // Convertir a número si es string
+  const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  
+  // Verificar que sea un número válido
+  if (isNaN(numericAmount)) {
+    return '0,00';
+  }
+  
+  // Formatear con separadores estadounidenses primero
+  const formatted = numericAmount.toLocaleString('en-US', { 
+    minimumFractionDigits: 2, 
+    maximumFractionDigits: 2 
+  });
+  // Convertir a formato colombiano: punto para miles, coma para decimales
+  return formatted.replace(/,/g, '|').replace(/\./g, ',').replace(/\|/g, '.');
+}
+
 const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initialProducts = [], initialFinancialData = {} }) => {
   const [productForm, setProductForm] = useState({
     espacio: '',
@@ -49,6 +68,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   // Ref para controlar si ya se inicializaron los valores
   const isInitialized = useRef(false);
 
+
   // Efecto para inicializar valores cuando se pasan valores iniciales
   useEffect(() => {
     // Resetear el flag cuando cambien las props principales
@@ -61,7 +81,8 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         setProductos(initialProducts);
       }
       if (initialFinancialData.flete !== undefined) {
-        setFlete(initialFinancialData.flete.toString());
+        const fleteValue = initialFinancialData.flete.toString();
+        setFlete(fleteValue);
       }
       isInitialized.current = true;
       
@@ -178,18 +199,12 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   const handleFleteChange = (value) => {
     // Solo permitir números
     const cleanValue = value.replace(/[^0-9]/g, '');
-    
-    // Formatear con puntos cada 3 dígitos
-    if (cleanValue) {
-      const formattedValue = parseInt(cleanValue).toLocaleString('es-CO');
-      setFlete(formattedValue);
-    } else {
-      setFlete('');
-    }
+    setFlete(cleanValue);
     
     // Enviar datos financieros actualizados
-    setTimeout(() => sendFinancialData(), 0);
+    setTimeout(() => sendFinancialData(), 100);
   };
+
 
   // Función para obtener el valor numérico del flete
   const getFleteValue = () => {
@@ -633,7 +648,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
               </label>
               <input
                 type="text"
-                value={`$${(productForm.precio || 0).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                value={`${formatCurrencyColombian(productForm.precio || 0)}`}
                 disabled
                 className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-600"
                 placeholder="Auto"
@@ -641,7 +656,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
               {/* Mostrar precio con descuento si hay descuento */}
               {productForm.descuento && parseFloat(productForm.descuento.replace(',', '.')) > 0 && (
                 <div className="text-xs text-green-600 mt-1">
-                  Con descuento: ${((productForm.precio || 0) * (1 - convertirDescuentoADecimal(productForm.descuento))).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  Con descuento: ${formatCurrencyColombian((productForm.precio || 0) * (1 - convertirDescuentoADecimal(productForm.descuento)))}
                 </div>
               )}
             </div>
@@ -653,7 +668,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
               </label>
               <input
                 type="text"
-                value={`$${recalcularSubtotal().toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                value={`${formatCurrencyColombian(recalcularSubtotal())}`}
                 disabled
                 className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-600"
               />
@@ -721,7 +736,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                           {componente.n_cantidad}
                         </td>
                         <td className="px-4 py-2 whitespace-nowrap text-sm text-gray-900">
-                          ${parseFloat(componente.valor_venta_hijo).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          ${formatCurrencyColombian(parseFloat(componente.valor_venta_hijo))}
                         </td>
                         <td className="px-4 py-2 whitespace-nowrap text-sm text-gray-900">
                           <span className={`px-2 py-1 text-xs rounded-full ${
@@ -787,10 +802,10 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                         </div>
                       </div>
                       <span className="text-xs text-gray-500">
-                        Cantidad: {producto.cantidad || 0} | Precio: ${(producto.precio || 0).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | Descuento: {((producto.descuento || 0) * 100).toFixed(2)}% | Subtotal: ${(producto.subtotal || 0).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        Cantidad: {producto.cantidad || 0} | Precio: ${formatCurrencyColombian(producto.precio || 0)} | Descuento: {((producto.descuento || 0) * 100).toFixed(2)}% | Subtotal: ${formatCurrencyColombian(producto.subtotal || 0)}
                         {(producto.descuento || 0) > 0 && (
                           <span className="text-green-600 ml-1">
-                            (Precio con descuento: ${((producto.precio || 0) * (1 - (producto.descuento || 0))).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
+                            (Precio con descuento: ${formatCurrencyColombian((producto.precio || 0) * (1 - (producto.descuento || 0)))})
                           </span>
                         )}
                       </span>
@@ -875,9 +890,6 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                             Subtotal
                           </th>
                           <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                            Disponibilidad
-                          </th>
-                          <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                             Notas
                           </th>
                         </tr>
@@ -897,17 +909,10 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                               {componente.cantidad}
                             </td>
                             <td className="px-4 py-2 whitespace-nowrap text-sm text-gray-900">
-                              ${componente.precio.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                              ${formatCurrencyColombian(componente.precio)}
                             </td>
                             <td className="px-4 py-2 whitespace-nowrap text-sm text-gray-900">
-                              ${componente.subtotal.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                            </td>
-                            <td className="px-4 py-2 whitespace-nowrap text-sm text-gray-900">
-                              <span className={`px-2 py-1 text-xs rounded-full ${
-                                componente.disponibilidad > 0 ? 'bg-blue-100 text-blue-800' : 'bg-yellow-100 text-yellow-800'
-                              }`}>
-                                {componente.disponibilidad !== null && componente.disponibilidad !== undefined ? componente.disponibilidad : 0}
-                              </span>
+                              ${formatCurrencyColombian(componente.subtotal)}
                             </td>
                             <td className="px-4 py-2 whitespace-nowrap text-sm text-gray-900">
                               {componente.nota && (
@@ -939,7 +944,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                 <div className="flex justify-between items-center py-2 border-b border-gray-200">
                   <span className="text-gray-700 font-medium">Subtotal:</span>
                   <span className="text-gray-900 font-semibold">
-                    ${(calcularSubtotalGeneral() + calcularDescuentoTotal()).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ${formatCurrencyColombian(calcularSubtotalGeneral() + calcularDescuentoTotal())}
                   </span>
                 </div>
 
@@ -965,7 +970,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                       {calcularPorcentajeDescuento().toFixed(2)}%
                     </div>
                     <div className="text-sm text-gray-600">
-                      ${calcularDescuentoTotal().toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      ${formatCurrencyColombian(calcularDescuentoTotal())}
                     </div>
                   </div>
                 </div>
@@ -974,7 +979,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                 <div className="flex justify-between items-center py-2 border-b border-gray-200">
                   <span className="text-gray-700 font-medium">Subtotal con descuento:</span>
                   <span className="text-gray-900 font-semibold">
-                    ${calcularSubtotalConDescuento().toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ${formatCurrencyColombian(calcularSubtotalConDescuento())}
                   </span>
                 </div>
 
@@ -982,7 +987,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                 <div className="flex justify-between items-center py-2 border-b border-gray-200">
                   <span className="text-gray-700 font-medium">IVA (19%):</span>
                   <span className="text-gray-900 font-semibold">
-                    ${calcularIVA().toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ${formatCurrencyColombian(calcularIVA())}
                   </span>
                 </div>
 
@@ -990,7 +995,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                 <div className="flex justify-between items-center py-3 bg-blue-50 rounded-lg px-4 mt-4">
                   <span className="text-lg font-bold text-blue-900">Total:</span>
                   <span className="text-2xl font-bold text-blue-900">
-                    ${calcularTotal().toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ${formatCurrencyColombian(calcularTotal())}
                   </span>
                 </div>
               </div>
@@ -1039,7 +1044,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                     </label>
                     <input
                       type="text"
-                      value={`$${productToEdit.precio.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                      value={`${formatCurrencyColombian(productToEdit.precio)}`}
                       disabled
                       className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-600"
                     />
@@ -1123,7 +1128,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                       const descuentoDecimal = convertirDescuentoADecimal(productToEdit.descuento ? (productToEdit.descuento * 100).toString().replace('.', ',') : '');
                       const precioConDescuento = productToEdit.precio * (1 - descuentoDecimal);
                       const subtotal = productToEdit.cantidad * precioConDescuento;
-                      return subtotal.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                      return formatCurrencyColombian(subtotal);
                     })()}
                   </span>
                 </div>

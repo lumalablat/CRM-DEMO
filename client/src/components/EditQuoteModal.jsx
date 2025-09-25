@@ -22,6 +22,25 @@ import {
   FiEdit3
 } from 'react-icons/fi';
 
+// Función para formatear moneda en formato colombiano
+function formatCurrencyColombian(amount) {
+  // Convertir a número si es string
+  const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  
+  // Verificar que sea un número válido
+  if (isNaN(numericAmount)) {
+    return '0,00';
+  }
+  
+  // Formatear con separadores estadounidenses primero
+  const formatted = numericAmount.toLocaleString('en-US', { 
+    minimumFractionDigits: 2, 
+    maximumFractionDigits: 2 
+  });
+  // Convertir a formato colombiano: punto para miles, coma para decimales
+  return formatted.replace(/,/g, '|').replace(/\./g, ',').replace(/\|/g, '.');
+}
+
 const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState(1);
@@ -193,85 +212,42 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         setClientSearch(quote.cliente_nombre);
       }
       
-      // Mapear productos al formato esperado, agrupando padres e hijos
-      // Estrategia mejorada: usar el orden de creación y detectar patrones
-      console.log('🔍 Debug - Productos recibidos del backend:', products);
-      const mappedProducts = [];
-      let i = 0;
+      // Mapear productos al formato esperado
+      // El backend ya devuelve los productos organizados con estructura padre-hijo
       
-      while (i < products.length) {
-        const product = products[i];
+      const mappedProducts = products.map(product => {
         
-        // Crear producto padre
-        console.log(`🔍 Debug - Creando producto padre ${i}:`, product);
-        const productoPadre = {
+        return {
           id: product.id,
           tipo: 'padre',
           espacio: '',
-          codigo: product.product_code || '',
-          descripcion: product.product_name || product.product_description || '',
-          cantidad: product.quantity || 1,
-          precio: product.unit_price || 0,
+          codigo: product.codigo || '',
+          descripcion: product.descripcion || '',
+          cantidad: product.cantidad || 1,
+          precio: product.precio || 0,
           descuento: parseFloat(product.descuento) || 0,
-          subtotal: product.total_price || ((product.quantity || 1) * (product.unit_price || 0)),
-          nota: product.product_description || '',
-          componentes: []
+          subtotal: product.total || ((product.cantidad || 1) * (product.precio || 0)),
+          nota: product.nota || '',
+          componentes: product.componentes ? product.componentes.map(componente => ({
+            id: componente.id,
+            codigo: componente.codigo || '',
+            descripcion: componente.descripcion || '',
+            cantidad: componente.cantidad || 1,
+            precio: componente.precio || 0,
+            descuento: parseFloat(componente.descuento) || 0,
+            subtotal: componente.total || ((componente.cantidad || 1) * (componente.precio || 0)),
+            nota: componente.nota || ''
+          })) : []
         };
-        
-        i++; // Mover al siguiente producto
-        
-        // Buscar componentes hijos
-        // Los componentes hijos se crean inmediatamente después del padre
-        // y tienen características similares (mismo código o patrones similares)
-        while (i < products.length) {
-          const siguienteProducto = products[i];
-          
-          // Verificar si es un componente hijo basándose en:
-          // 1. Orden de creación (inmediatamente después del padre)
-          // 2. Similaridad en el código o descripción
-          console.log(`🔍 Debug - Verificando si producto ${i} es componente hijo de ${product.product_code}:`, siguienteProducto);
-          
-          const esComponenteHijo = (
-            // Mismo código que el padre
-            siguienteProducto.product_code === product.product_code ||
-            // O código que empiece igual (para casos donde el hijo tiene código derivado)
-            (siguienteProducto.product_code && product.product_code && 
-             siguienteProducto.product_code.startsWith(product.product_code)) ||
-            // O descripción que contenga el código del padre
-            (siguienteProducto.product_description && product.product_code &&
-             siguienteProducto.product_description.includes(product.product_code))
-          );
-          
-          console.log(`🔍 Debug - ¿Es componente hijo?: ${esComponenteHijo}`);
-          
-          if (!esComponenteHijo) {
-            break;
-          }
-          
-          // Agregar como componente hijo
-          productoPadre.componentes.push({
-            id: siguienteProducto.id,
-            codigo: siguienteProducto.product_code || '',
-            descripcion: siguienteProducto.product_name || siguienteProducto.product_description || '',
-            cantidad: siguienteProducto.quantity || 1,
-            precio: siguienteProducto.unit_price || 0,
-            descuento: parseFloat(siguienteProducto.descuento) || 0,
-            subtotal: siguienteProducto.total_price || ((siguienteProducto.quantity || 1) * (siguienteProducto.unit_price || 0)),
-            nota: siguienteProducto.product_description || ''
-          });
-          
-          i++; // Mover al siguiente componente
-        }
-        
-        mappedProducts.push(productoPadre);
-      }
+      });
       
       console.log('🔍 Debug - Productos mapeados finales:', mappedProducts);
       setProductos(mappedProducts);
       
       // Mapear datos financieros
+      console.log('🔍 DEBUG - quote.flete:', quote.flete, 'tipo:', typeof quote.flete);
       setFinancialData({
-        flete: quote.flete || 0,
+        flete: quote.flete && quote.flete > 0 ? quote.flete : '', // Si es 0, usar string vacío
         descuentoValue: quote.descuento_value || 0,
         iva: quote.iva || 0,
         total: quote.total || 0
