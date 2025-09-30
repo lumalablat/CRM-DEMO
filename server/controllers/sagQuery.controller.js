@@ -16,7 +16,8 @@ export async function getEspacios(req, res) {
     console.error('Error obteniendo espacios:', error);
     res.status(500).json({
       success: false,
-      message: 'Error obteniendo espacios: ' + error.message
+      message: 'Error obteniendo espacios: ' + error.message,
+      error: error.message
     });
   }
 }
@@ -38,7 +39,8 @@ export async function getArticulosCodigos(req, res) {
     console.error('Error obteniendo códigos de artículos:', error);
     res.status(500).json({
       success: false,
-      message: 'Error obteniendo códigos de artículos: ' + error.message
+      message: 'Error obteniendo códigos de artículos: ' + error.message,
+      error: error.message
     });
   }
 }
@@ -60,7 +62,8 @@ export async function getArticuloDescripcion(req, res) {
     console.error('Error obteniendo descripción del artículo:', error);
     res.status(500).json({
       success: false,
-      message: 'Error obteniendo descripción del artículo: ' + error.message
+      message: 'Error obteniendo descripción del artículo: ' + error.message,
+      error: error.message
     });
   }
 }
@@ -82,7 +85,8 @@ export async function getArticuloComponentes(req, res) {
     console.error('Error obteniendo componentes del artículo:', error);
     res.status(500).json({
       success: false,
-      message: 'Error obteniendo componentes del artículo: ' + error.message
+      message: 'Error obteniendo componentes del artículo: ' + error.message,
+      error: error.message
     });
   }
 }
@@ -104,7 +108,8 @@ export async function calcularPrecioProducto(req, res) {
     console.error('Error calculando precio del producto:', error);
     res.status(500).json({
       success: false,
-      message: 'Error calculando precio del producto: ' + error.message
+      message: 'Error calculando precio del producto: ' + error.message,
+      error: error.message
     });
   }
 }

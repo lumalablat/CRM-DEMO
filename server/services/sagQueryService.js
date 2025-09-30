@@ -288,7 +288,9 @@ export class SagQueryService {
       console.error('❌ Error parseando respuesta JSON de SAG:', error.message);
       console.error('📄 Tipo de error:', error.name);
       console.error('📄 Respuesta completa (primeros 1000 caracteres):', responseXml.substring(0, 1000));
-      return [];
+      // RE-LANZAR el error en lugar de retornar array vacío
+      // Esto permite que el controlador lo capture y envíe error HTTP 500 al frontend
+      throw error;
     }
   }
 
