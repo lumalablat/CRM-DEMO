@@ -67,6 +67,9 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Ref para controlar si ya se inicializaron los valores
   const isInitialized = useRef(false);
+  
+  // Ref para el timeout del debounce del flete
+  const fleteDebounceTimer = useRef(null);
 
 
   // Efecto para inicializar valores cuando se pasan valores iniciales
@@ -203,7 +206,31 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     // Formatear con puntos de miles para mostrar
     const formatted = cleanValue ? parseInt(cleanValue).toLocaleString('es-CO') : '';
     setFlete(formatted);
-    // El useEffect se encargará de enviar los datos automáticamente
+    
+    // Limpiar timeout anterior si existe
+    if (fleteDebounceTimer.current) {
+      clearTimeout(fleteDebounceTimer.current);
+    }
+    
+    // Enviar datos financieros después de 500ms de inactividad
+    fleteDebounceTimer.current = setTimeout(() => {
+      if (onFinancialDataChange) {
+        const descuentoTotal = calcularDescuentoTotal();
+        const fleteValue = cleanValue ? parseInt(cleanValue) : 0;
+        const subtotalConDescuento = calcularSubtotalConDescuento();
+        const ivaValue = Math.round((subtotalConDescuento + fleteValue) * 0.19 * 100) / 100;
+        const totalValue = Math.round((subtotalConDescuento + fleteValue + ivaValue) * 100) / 100;
+        
+        const financialData = {
+          flete: fleteValue,
+          descuentoValue: descuentoTotal,
+          iva: ivaValue,
+          total: totalValue
+        };
+        
+        onFinancialDataChange(financialData);
+      }
+    }, 500);
   };
 
 
@@ -274,7 +301,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     return Math.round(totalCalculado * 100) / 100;
   };
 
-  // Efecto para enviar datos financieros automáticamente cuando cambien los productos o flete
+  // Efecto para enviar datos financieros automáticamente cuando cambien los productos (NO flete, ya que se maneja con debounce)
   useEffect(() => {
     if (onFinancialDataChange) {
       const descuentoTotal = calcularDescuentoTotal();
@@ -296,7 +323,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
       
       onFinancialDataChange(financialData);
     }
-  }, [productos, flete]); // Removido onFinancialDataChange de dependencias para evitar loops
+  }, [productos]); // Solo productos - flete se maneja con debounce en handleFleteChange
 
   // Función para validar y formatear el descuento
   const handleDescuentoChange = (value) => {
