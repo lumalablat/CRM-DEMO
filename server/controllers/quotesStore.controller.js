@@ -919,16 +919,23 @@ export async function createQuote(req, res) {
       }, 0);
 
       const flete = parseFloat(financialData.flete) || 0;
-      // USAR EL DESCUENTO CALCULADO DESDE LOS PRODUCTOS en lugar del que viene del frontend
+      // descuentoValue = valor en dinero del descuento
       const descuentoValue = descuentoCalculadoDesdeProductos;
+      // descuentoPorcentaje = porcentaje del descuento (ej: 0.05 para 5%)
+      const descuentoPorcentaje = subtotal > 0 ? descuentoValue / subtotal : 0;
       
-      console.log('🔍 Debug Create - Descuento desde productos:', descuentoCalculadoDesdeProductos);
-      console.log('🔍 Debug Create - Descuento desde financialData:', financialData.descuentoValue);
-      console.log('🔍 Debug Create - Descuento a usar (calculado):', descuentoValue);
+      console.log('🔍 Debug Create - Subtotal:', subtotal);
+      console.log('🔍 Debug Create - Descuento $ (valor):', descuentoValue);
+      console.log('🔍 Debug Create - Descuento % (porcentaje):', descuentoPorcentaje);
       
       const subtotalConDescuento = subtotal - descuentoValue;
-      const iva = parseFloat(financialData.iva) || 0;
+      // Calcular IVA correctamente: (subtotal - descuento + flete) * 0.19
+      const iva = (subtotalConDescuento + flete) * 0.19;
       const totalFinal = subtotalConDescuento + flete + iva;
+      
+      console.log('🔍 Debug Create - Subtotal con descuento:', subtotalConDescuento);
+      console.log('🔍 Debug Create - IVA calculado:', iva);
+      console.log('🔍 Debug Create - Total final:', totalFinal);
 
       // Validar que los valores sean números válidos
       if (isNaN(subtotal) || isNaN(flete) || isNaN(descuentoValue) || isNaN(iva) || isNaN(totalFinal)) {
@@ -1001,8 +1008,8 @@ export async function createQuote(req, res) {
         direccion_entrega,           // 8
         ciudad_entrega,              // 9
         tipo_inmueble,               // 10
-        descuento ?? null,           // 11
-        descuentoValue,              // 12
+        descuentoPorcentaje,         // 11 - PORCENTAJE del descuento (ej: 0.05 para 5%)
+        descuentoValue,              // 12 - VALOR EN DINERO del descuento
         nota_despacho ?? null,       // 13
         subtotal,                    // 14
         flete,                       // 15
@@ -1218,17 +1225,23 @@ export async function updateQuote(req, res) {
     }, 0);
 
     const flete = parseFloat(financialData.flete) || 0;
-    // USAR EL DESCUENTO CALCULADO DESDE LOS PRODUCTOS en lugar del que viene del frontend
+    // descuentoValue = valor en dinero del descuento
     const descuentoValue = descuentoCalculadoDesdeProductos;
+    // descuentoPorcentaje = porcentaje del descuento (ej: 0.05 para 5%)
+    const descuentoPorcentaje = subtotal > 0 ? descuentoValue / subtotal : 0;
     
-    console.log('🔍 Debug Update - Descuento desde productos:', descuentoCalculadoDesdeProductos);
-    console.log('🔍 Debug Update - Descuento desde financialData:', financialData.descuentoValue);
-    console.log('🔍 Debug Update - Descuento a usar (calculado):', descuentoValue);
-    console.log('🔍 Debug Update - descuentoValue final:', descuentoValue, 'tipo:', typeof descuentoValue);
+    console.log('🔍 Debug Update - Subtotal:', subtotal);
+    console.log('🔍 Debug Update - Descuento $ (valor):', descuentoValue);
+    console.log('🔍 Debug Update - Descuento % (porcentaje):', descuentoPorcentaje);
     
     const subtotalConDescuento = subtotal - descuentoValue;
-    const iva = parseFloat(financialData.iva) || 0;
+    // Calcular IVA correctamente: (subtotal - descuento + flete) * 0.19
+    const iva = (subtotalConDescuento + flete) * 0.19;
     const totalFinal = subtotalConDescuento + flete + iva;
+    
+    console.log('🔍 Debug Update - Subtotal con descuento:', subtotalConDescuento);
+    console.log('🔍 Debug Update - IVA calculado:', iva);
+    console.log('🔍 Debug Update - Total final:', totalFinal);
 
     // Validar que los valores sean números válidos
     if (isNaN(subtotal) || isNaN(flete) || isNaN(descuentoValue) || isNaN(iva) || isNaN(totalFinal)) {
@@ -1309,8 +1322,8 @@ export async function updateQuote(req, res) {
         direccion_entrega,
         ciudad_entrega,
         tipo_inmueble,
-        descuentoValue, // Usar el descuento calculado de financialData
-        descuentoValue,
+        descuentoPorcentaje, // PORCENTAJE del descuento (ej: 0.05 para 5%)
+        descuentoValue,      // VALOR EN DINERO del descuento
         nota_despacho ?? null,
         subtotal,
         flete,
