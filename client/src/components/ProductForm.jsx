@@ -70,6 +70,9 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   
   // Ref para el timeout del debounce del flete
   const fleteDebounceTimer = useRef(null);
+  
+  // Ref para rastrear si el usuario está editando activamente el flete
+  const isEditingFlete = useRef(false);
 
 
   // Efecto para inicializar valores cuando se pasan valores iniciales
@@ -200,6 +203,9 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Función para formatear el flete
   const handleFleteChange = (value) => {
+    // Marcar que el usuario está editando
+    isEditingFlete.current = true;
+    
     // Eliminar todo excepto números
     const cleanValue = value.replace(/[^0-9]/g, '');
     
@@ -214,6 +220,9 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     
     // Enviar datos financieros después de 500ms de inactividad
     fleteDebounceTimer.current = setTimeout(() => {
+      // Marcar que la edición ha terminado
+      isEditingFlete.current = false;
+      
       if (onFinancialDataChange) {
         const descuentoTotal = calcularDescuentoTotal();
         const fleteValue = cleanValue ? parseInt(cleanValue) : 0;
@@ -303,11 +312,15 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Efecto para enviar datos financieros automáticamente cuando cambien los productos (NO flete, ya que se maneja con debounce)
   useEffect(() => {
+    // NO ejecutar este efecto si el usuario está editando el flete
+    if (isEditingFlete.current) {
+      return;
+    }
+    
     if (onFinancialDataChange) {
       const descuentoTotal = calcularDescuentoTotal();
       
       // Calcular valores directamente - usar el valor actual de flete de forma segura
-      // Si flete está siendo editado, no interferir con el proceso de edición
       const fleteValue = flete ? parseInt(flete.replace(/\./g, '')) : 0;
       const subtotalConDescuento = calcularSubtotalConDescuento();
       // Redondear IVA a 2 decimales
@@ -322,11 +335,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         total: totalValue
       };
       
-      // NO llamar onFinancialDataChange si el debounce del flete está activo
-      // Esto evita sobrescribir el valor mientras se está editando
-      if (!fleteDebounceTimer.current) {
-        onFinancialDataChange(financialData);
-      }
+      onFinancialDataChange(financialData);
     }
   }, [productos]); // Solo productos - flete se maneja con debounce en handleFleteChange
 
