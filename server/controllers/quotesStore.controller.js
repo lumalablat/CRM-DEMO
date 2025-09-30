@@ -919,19 +919,21 @@ export async function createQuote(req, res) {
       }, 0);
 
       const flete = parseFloat(financialData.flete) || 0;
-      // descuentoValue = valor en dinero del descuento
-      const descuentoValue = descuentoCalculadoDesdeProductos;
-      // descuentoPorcentaje = porcentaje del descuento (ej: 0.05 para 5%)
-      const descuentoPorcentaje = subtotal > 0 ? descuentoValue / subtotal : 0;
+      // descuentoValue = valor en dinero del descuento (redondear a 2 decimales)
+      const descuentoValue = Math.round(descuentoCalculadoDesdeProductos * 100) / 100;
+      // descuentoPorcentaje = porcentaje del descuento (redondear a 3 decimales: 0.037 para 3.7%)
+      const descuentoPorcentaje = subtotal > 0 ? Math.round((descuentoValue / subtotal) * 1000) / 1000 : 0;
       
       console.log('🔍 Debug Create - Subtotal:', subtotal);
       console.log('🔍 Debug Create - Descuento $ (valor):', descuentoValue);
-      console.log('🔍 Debug Create - Descuento % (porcentaje):', descuentoPorcentaje);
+      console.log('🔍 Debug Create - Descuento % (porcentaje con 3 decimales):', descuentoPorcentaje);
       
-      const subtotalConDescuento = subtotal - descuentoValue;
-      // Calcular IVA correctamente: (subtotal - descuento + flete) * 0.19
-      const iva = (subtotalConDescuento + flete) * 0.19;
-      const totalFinal = subtotalConDescuento + flete + iva;
+      // Redondear subtotalConDescuento a 2 decimales
+      const subtotalConDescuento = Math.round((subtotal - descuentoValue) * 100) / 100;
+      // Calcular IVA correctamente: (subtotal - descuento + flete) * 0.19 (redondear a 2 decimales)
+      const iva = Math.round((subtotalConDescuento + flete) * 0.19 * 100) / 100;
+      // Redondear total a 2 decimales
+      const totalFinal = Math.round((subtotalConDescuento + flete + iva) * 100) / 100;
       
       console.log('🔍 Debug Create - Subtotal con descuento:', subtotalConDescuento);
       console.log('🔍 Debug Create - IVA calculado:', iva);
@@ -1225,19 +1227,21 @@ export async function updateQuote(req, res) {
     }, 0);
 
     const flete = parseFloat(financialData.flete) || 0;
-    // descuentoValue = valor en dinero del descuento
-    const descuentoValue = descuentoCalculadoDesdeProductos;
-    // descuentoPorcentaje = porcentaje del descuento (ej: 0.05 para 5%)
-    const descuentoPorcentaje = subtotal > 0 ? descuentoValue / subtotal : 0;
+    // descuentoValue = valor en dinero del descuento (redondear a 2 decimales)
+    const descuentoValue = Math.round(descuentoCalculadoDesdeProductos * 100) / 100;
+    // descuentoPorcentaje = porcentaje del descuento (redondear a 3 decimales: 0.037 para 3.7%)
+    const descuentoPorcentaje = subtotal > 0 ? Math.round((descuentoValue / subtotal) * 1000) / 1000 : 0;
     
     console.log('🔍 Debug Update - Subtotal:', subtotal);
     console.log('🔍 Debug Update - Descuento $ (valor):', descuentoValue);
-    console.log('🔍 Debug Update - Descuento % (porcentaje):', descuentoPorcentaje);
+    console.log('🔍 Debug Update - Descuento % (porcentaje con 3 decimales):', descuentoPorcentaje);
     
-    const subtotalConDescuento = subtotal - descuentoValue;
-    // Calcular IVA correctamente: (subtotal - descuento + flete) * 0.19
-    const iva = (subtotalConDescuento + flete) * 0.19;
-    const totalFinal = subtotalConDescuento + flete + iva;
+    // Redondear subtotalConDescuento a 2 decimales
+    const subtotalConDescuento = Math.round((subtotal - descuentoValue) * 100) / 100;
+    // Calcular IVA correctamente: (subtotal - descuento + flete) * 0.19 (redondear a 2 decimales)
+    const iva = Math.round((subtotalConDescuento + flete) * 0.19 * 100) / 100;
+    // Redondear total a 2 decimales
+    const totalFinal = Math.round((subtotalConDescuento + flete + iva) * 100) / 100;
     
     console.log('🔍 Debug Update - Subtotal con descuento:', subtotalConDescuento);
     console.log('🔍 Debug Update - IVA calculado:', iva);

@@ -212,16 +212,18 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   };
 
   // Función para calcular el subtotal general
+  // Función para calcular el subtotal SIN descuento (precio original de todos los productos)
   const calcularSubtotalGeneral = () => {
-    return productos.reduce((total, producto) => {
-      return total + (parseFloat(producto.subtotal) || 0);
+    const subtotal = productos.reduce((total, producto) => {
+      const precioOriginal = parseFloat(producto.precio) * parseFloat(producto.cantidad);
+      return total + precioOriginal;
     }, 0);
+    // Redondear a 2 decimales
+    return Math.round(subtotal * 100) / 100;
   };
 
-  // Función para calcular el descuento total
+  // Función para calcular el descuento total (suma de descuentos de cada producto)
   const calcularDescuentoTotal = () => {
-    console.log('🔍 Debug calcularDescuentoTotal - Iniciando cálculo con productos:', productos.length);
-    
     const descuentoTotal = productos.reduce((total, producto) => {
       const precioOriginal = parseFloat(producto.precio) * parseFloat(producto.cantidad);
       const descuentoDecimal = typeof producto.descuento === 'string' 
@@ -229,48 +231,46 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         : parseFloat(producto.descuento) || 0;
       const descuento = precioOriginal * descuentoDecimal;
       
-      console.log('🔍 Debug calcularDescuentoTotal - Producto:', {
-        codigo: producto.codigo,
-        precio: producto.precio,
-        cantidad: producto.cantidad,
-        descuento: producto.descuento,
-        descuentoDecimal,
-        precioOriginal,
-        descuentoCalculado: descuento
-      });
-      
       return total + descuento;
     }, 0);
     
-    console.log('🔍 Debug calcularDescuentoTotal - Total calculado:', descuentoTotal);
-    return descuentoTotal;
+    // Redondear a 2 decimales
+    return Math.round(descuentoTotal * 100) / 100;
   };
 
   // Función para calcular el porcentaje de descuento
   const calcularPorcentajeDescuento = () => {
-    const subtotalOriginal = calcularSubtotalGeneral() + calcularDescuentoTotal();
+    const subtotalSinDescuento = calcularSubtotalGeneral();
     const descuentoTotal = calcularDescuentoTotal();
     
-    if (subtotalOriginal === 0) return 0;
-    return (descuentoTotal / subtotalOriginal) * 100;
+    if (subtotalSinDescuento === 0) return 0;
+    const porcentaje = (descuentoTotal / subtotalSinDescuento) * 100;
+    // Redondear a 2 decimales para mostrar
+    return Math.round(porcentaje * 100) / 100;
   };
 
-  // Función para calcular el subtotal con descuento
+  // Función para calcular el subtotal CON descuento
   const calcularSubtotalConDescuento = () => {
-    return calcularSubtotalGeneral();
+    const subtotalConDesc = calcularSubtotalGeneral() - calcularDescuentoTotal();
+    // Redondear a 2 decimales
+    return Math.round(subtotalConDesc * 100) / 100;
   };
 
   // Función para calcular el IVA (19%)
   const calcularIVA = () => {
     // IVA se calcula sobre el subtotal con descuento + flete
     const baseParaIVA = calcularSubtotalConDescuento() + getFleteValue();
-    return baseParaIVA * 0.19;
+    const ivaCalculado = baseParaIVA * 0.19;
+    // Redondear a 2 decimales
+    return Math.round(ivaCalculado * 100) / 100;
   };
 
   // Función para calcular el total
   const calcularTotal = () => {
     // El total es: subtotal con descuento + flete + IVA (donde IVA ya incluye el flete)
-    return calcularSubtotalConDescuento() + getFleteValue() + calcularIVA();
+    const totalCalculado = calcularSubtotalConDescuento() + getFleteValue() + calcularIVA();
+    // Redondear a 2 decimales
+    return Math.round(totalCalculado * 100) / 100;
   };
 
   // Función para enviar datos financieros al componente padre (llamada manual)
@@ -302,18 +302,8 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Efecto para enviar datos financieros automáticamente cuando cambien los productos
   useEffect(() => {
-    // Contador para detectar loops infinitos
-    if (!window.useEffectCounter) window.useEffectCounter = 0;
-    window.useEffectCounter++;
-    
-    console.log('🔍 Debug ProductForm - useEffect EJECUTÁNDOSE #' + window.useEffectCounter + ' - productos cambiaron, enviando datos financieros');
-    console.log('🔍 Debug ProductForm - useEffect - productos.length:', productos.length);
-    console.log('🔍 Debug ProductForm - useEffect - onFinancialDataChange existe:', !!onFinancialDataChange);
-    console.log('🔍 Debug ProductForm - useEffect - flete actual:', flete);
-    
     if (onFinancialDataChange) {
       const descuentoTotal = calcularDescuentoTotal();
-      console.log('🔍 Debug ProductForm - useEffect - descuentoTotal calculado:', descuentoTotal);
       
       // Calcular valores directamente sin depender de estados que puedan no haberse actualizado
       const fleteValue = flete ? parseInt(flete.replace(/\./g, '')) : 0;
@@ -328,25 +318,8 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         total: totalValue
       };
       
-      // LOG CRÍTICO: Verificar exactamente qué se está enviando
-      console.log('🔍 ANTES de enviar - descuentoCalculado:', descuentoTotal);
-      console.log('🔍 ANTES de enviar - objetoFinancial completo:', financialData);
-      console.log('🔍 ANTES de enviar - ¿Son iguales?:', descuentoTotal === financialData.descuentoValue);
-      
       onFinancialDataChange(financialData);
-      
-      console.log('🔍 Debug ProductForm - useEffect - DESPUÉS de llamar onFinancialDataChange');
-    } else {
-      console.log('🔍 Debug ProductForm - useEffect - onFinancialDataChange NO EXISTE, no se envían datos');
     }
-  }, [productos, onFinancialDataChange, flete]);
-
-  // Debug: Log cuando cambien las dependencias del useEffect
-  useEffect(() => {
-    console.log('🔍 Debug ProductForm - DEPENDENCIAS CAMBIARON:');
-    console.log('🔍 Debug ProductForm - productos:', productos.length, 'productos');
-    console.log('🔍 Debug ProductForm - onFinancialDataChange:', !!onFinancialDataChange);
-    console.log('🔍 Debug ProductForm - flete:', flete);
   }, [productos, onFinancialDataChange, flete]);
 
   // Función para validar y formatear el descuento
@@ -1023,7 +996,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                 <div className="flex justify-between items-center py-2 border-b border-gray-200">
                   <span className="text-gray-700 font-medium">Subtotal:</span>
                   <span className="text-gray-900 font-semibold">
-                    ${formatCurrencyColombian(calcularSubtotalGeneral() + calcularDescuentoTotal())}
+                    ${formatCurrencyColombian(calcularSubtotalGeneral())}
                   </span>
                 </div>
 
