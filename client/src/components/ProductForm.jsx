@@ -306,7 +306,8 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     if (onFinancialDataChange) {
       const descuentoTotal = calcularDescuentoTotal();
       
-      // Calcular valores directamente sin depender de estados que puedan no haberse actualizado
+      // Calcular valores directamente - usar el valor actual de flete de forma segura
+      // Si flete está siendo editado, no interferir con el proceso de edición
       const fleteValue = flete ? parseInt(flete.replace(/\./g, '')) : 0;
       const subtotalConDescuento = calcularSubtotalConDescuento();
       // Redondear IVA a 2 decimales
@@ -321,7 +322,11 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         total: totalValue
       };
       
-      onFinancialDataChange(financialData);
+      // NO llamar onFinancialDataChange si el debounce del flete está activo
+      // Esto evita sobrescribir el valor mientras se está editando
+      if (!fleteDebounceTimer.current) {
+        onFinancialDataChange(financialData);
+      }
     }
   }, [productos]); // Solo productos - flete se maneja con debounce en handleFleteChange
 
