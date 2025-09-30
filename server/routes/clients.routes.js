@@ -5,7 +5,6 @@ import {
   getClient, 
   createClient, 
   updateClient, 
-  toggleClientStatus,
   getCities,
   exportClients,
   getCountries,
@@ -18,7 +17,8 @@ import {
   getTiposRespFiscal,
   getCostCenters,
   getActividadesComerciales,
-  getClientsStats
+  getClientsStats,
+  sendClientToSAG
 } from '../controllers/clients.controller.js';
 
 const router = express.Router();
@@ -45,6 +45,6 @@ router.get('/actividades-comerciales', getActividadesComerciales);
 router.get('/:id', getClient);
 router.post('/', createClient);
 router.put('/:id', updateClient);
-router.patch('/:id/toggle-status', toggleClientStatus);
+router.post('/:id/send-to-sag', sendClientToSAG);
 
 export default router;

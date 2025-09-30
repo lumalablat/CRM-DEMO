@@ -4,7 +4,7 @@ import Pagination from '../components/Pagination';
 import AdvancedFilters from '../components/AdvancedFilters';
 import EditClientModal from '../components/EditClientModal';
 import NewClientModal from '../components/NewClientModal';
-import { FiPlus, FiSearch, FiEdit, FiTrash2, FiFilter, FiUsers, FiDownload, FiX, FiCheck } from 'react-icons/fi';
+import { FiPlus, FiSearch, FiEdit, FiFilter, FiUsers, FiDownload, FiX, FiSend } from 'react-icons/fi';
 import { clientService } from '../services/api';
 
 // Componente para números animados
@@ -46,6 +46,7 @@ export default function Clientes() {
     dateTo: ''
   });
   const [isExporting, setIsExporting] = useState(false);
+  const [sendingToSAG, setSendingToSAG] = useState(null); // Para trackear qué cliente se está enviando
   
   // Estado para controlar cuando mostrar indicadores como "filtrado"
   const [hasActiveSearch, setHasActiveSearch] = useState(false);
@@ -158,22 +159,6 @@ export default function Clientes() {
     return Object.values(advancedFilters).filter(value => value && value.trim()).length;
   };
 
-  const handleToggleStatus = async (cliente) => {
-    const action = cliente.estado === 1 ? 'inactivar' : 'activar';
-    const confirmMessage = `¿Estás seguro de que quieres ${action} este cliente?`;
-    
-    if (window.confirm(confirmMessage)) {
-      try {
-        const response = await clientService.toggleClientStatus(cliente.id);
-        alert(response.data.message);
-        // Refresh current page
-        fetchClients(pagination.page, searchTerm, advancedFilters);
-      } catch (error) {
-        console.error(`Error ${action}ing client:`, error);
-        alert(`Error al ${action} el cliente`);
-      }
-    }
-  };
 
   // Funciones para modal de edición
   const handleEdit = (clientId) => {
@@ -203,6 +188,33 @@ export default function Clientes() {
   const handleClientCreated = () => {
     fetchClients(1, searchTerm, advancedFilters); // Ir a la primera página para ver el nuevo cliente
     setPagination(prev => ({ ...prev, page: 1 }));
+  };
+
+  // Función para enviar cliente a SAG
+  const handleSendToSAG = async (clientId) => {
+    try {
+      const confirmed = window.confirm('¿Estás seguro de que deseas enviar este cliente a SAG?');
+      if (!confirmed) return;
+
+      // Iniciar estado de carga
+      setSendingToSAG(clientId);
+
+      const response = await clientService.sendClientToSAG(clientId);
+      
+      if (response.data.success) {
+        alert('Cliente enviado exitosamente a SAG');
+        // Recargar la lista de clientes para actualizar el estado
+        fetchClients(pagination.page, searchTerm, advancedFilters);
+      } else {
+        alert('Error al enviar cliente a SAG: ' + response.data.message);
+      }
+    } catch (error) {
+      console.error('Error enviando cliente a SAG:', error);
+      alert('Error al enviar cliente a SAG: ' + (error.response?.data?.message || error.message));
+    } finally {
+      // Finalizar estado de carga
+      setSendingToSAG(null);
+    }
   };
 
   // Función de exportación
@@ -317,7 +329,7 @@ export default function Clientes() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         <div className="card-modern">
           <div className="card-body-modern">
             <div className="flex items-center">
@@ -341,28 +353,6 @@ export default function Clientes() {
           </div>
         </div>
 
-        <div className="card-modern">
-          <div className="card-body-modern">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                  <FiUsers className="h-6 w-6 text-green-600" />
-                </div>
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">
-                  Activos
-                  {hasActiveSearch && (
-                    <span className="ml-1 text-xs text-lime-600 font-normal">
-                      (filtrado)
-                    </span>
-                  )}
-                </p>
-                <AnimatedNumber value={stats.activos} isSearchActive={hasActiveSearch} />
-              </div>
-            </div>
-          </div>
-        </div>
 
         <div className="card-modern">
           <div className="card-body-modern">
@@ -571,23 +561,30 @@ export default function Clientes() {
                           <FiEdit className="h-3 w-3" />
                           <span>Editar</span>
                         </button>
-                        {cliente.estado === 1 ? (
+                        
+                        {/* Botón Enviar a SAG - solo se muestra si enviado_sag = 0 */}
+                        {cliente.enviado_sag === 0 && (
                           <button 
-                            onClick={() => handleToggleStatus(cliente)} 
-                            className="px-2 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded-md transition-all duration-200 flex items-center space-x-1" 
-                            title="Inactivar cliente"
+                            onClick={() => handleSendToSAG(cliente.id)}
+                            disabled={sendingToSAG === cliente.id}
+                            className={`px-2 py-1 text-xs rounded-md transition-all duration-200 flex items-center space-x-1 ${
+                              sendingToSAG === cliente.id 
+                                ? 'bg-gray-100 text-gray-500 cursor-not-allowed' 
+                                : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+                            }`}
+                            title={sendingToSAG === cliente.id ? "Enviando a SAG..." : "Enviar a SAG"}
                           >
-                            <FiTrash2 className="h-3 w-3" />
-                            <span>Inactivar</span>
-                          </button>
-                        ) : (
-                          <button 
-                            onClick={() => handleToggleStatus(cliente)} 
-                            className="px-2 py-1 text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 rounded-md transition-all duration-200 flex items-center space-x-1" 
-                            title="Activar cliente"
-                          >
-                            <FiCheck className="h-3 w-3" />
-                            <span>Activar</span>
+                            {sendingToSAG === cliente.id ? (
+                              <>
+                                <div className="animate-spin rounded-full h-3 w-3 border-b border-gray-500"></div>
+                                <span>Enviando...</span>
+                              </>
+                            ) : (
+                              <>
+                                <FiSend className="h-3 w-3" />
+                                <span>Enviar a SAG</span>
+                              </>
+                            )}
                           </button>
                         )}
                       </div>

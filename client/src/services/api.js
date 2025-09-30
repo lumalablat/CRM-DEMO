@@ -70,7 +70,6 @@ export const clientService = {
   getClient: (id) => api.get(`/clients/${id}`),
   createClient: (data) => api.post('/clients', data),
   updateClient: (id, data) => api.put(`/clients/${id}`, data),
-  toggleClientStatus: (id) => api.patch(`/clients/${id}/toggle-status`),
   getCities: () => api.get('/clients/cities/list'),
   getClientsStats: () => api.get('/clients/stats'),
   exportClients: (params = {}) => {
@@ -89,7 +88,8 @@ export const clientService = {
   getTiposRetencion: () => api.get('/clients/tipos-retencion'),
   getTiposRespFiscal: () => api.get('/clients/tipos-resp-fiscal'),
   getCostCenters: () => api.get('/clients/cost-centers'),
-  getActividadesComerciales: () => api.get('/clients/actividades-comerciales')
+  getActividadesComerciales: () => api.get('/clients/actividades-comerciales'),
+  sendClientToSAG: (id) => api.post(`/clients/${id}/send-to-sag`)
 };
 
 export { api };

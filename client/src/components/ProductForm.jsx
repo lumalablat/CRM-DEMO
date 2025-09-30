@@ -71,24 +71,36 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   // Ref para el timeout del debounce del flete
   const fleteDebounceTimer = useRef(null);
   
-  // Ref para rastrear si el usuario está editando activamente el flete
-  const isEditingFlete = useRef(false);
+  // Ref para almacenar el valor del flete (evita re-renders innecesarios)
+  const fleteRef = useRef(0);
 
 
   // Efecto para inicializar valores cuando se pasan valores iniciales
   useEffect(() => {
     // Resetear el flag cuando cambien las props principales
+    console.log('⚠️ RESET useEffect - initialProducts cambió:', initialProducts);
+    console.log('⚠️ RESET useEffect - initialFinancialData cambió:', initialFinancialData);
+    console.log('⚠️ RESET useEffect - RESETEANDO isInitialized a false');
     isInitialized.current = false;
   }, [initialProducts, initialFinancialData]);
 
   useEffect(() => {
+    console.log('🔍 useEffect INICIALIZACIÓN - isInitialized:', isInitialized.current);
+    console.log('🔍 useEffect INICIALIZACIÓN - initialFinancialData.flete:', initialFinancialData.flete);
+    
     if (!isInitialized.current) {
       if (initialProducts.length > 0) {
+        console.log('🔍 useEffect INICIALIZACIÓN - Cargando productos:', initialProducts.length);
         setProductos(initialProducts);
       }
       if (initialFinancialData.flete !== undefined) {
-        const fleteValue = initialFinancialData.flete.toString();
-        setFlete(fleteValue);
+        const fleteValue = initialFinancialData.flete;
+        const fleteFormatted = fleteValue ? parseInt(fleteValue).toLocaleString('es-CO') : '';
+        console.log('🔍 useEffect INICIALIZACIÓN - Estableciendo flete:', fleteFormatted);
+        setFlete(fleteFormatted);
+        // Actualizar también la ref
+        fleteRef.current = fleteValue || 0;
+        console.log('🔍 useEffect INICIALIZACIÓN - fleteRef.current:', fleteRef.current);
       }
       isInitialized.current = true;
       
@@ -101,6 +113,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
             iva: 0,
             total: 0
           };
+          console.log('🔍 useEffect INICIALIZACIÓN - Enviando financialData inicial:', financialData);
           onFinancialDataChange(financialData);
         }
       }, 100);
@@ -203,15 +216,23 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Función para formatear el flete
   const handleFleteChange = (value) => {
-    // Marcar que el usuario está editando
-    isEditingFlete.current = true;
+    console.log('🔍 handleFleteChange INICIO - value recibido:', value);
+    console.log('🔍 handleFleteChange INICIO - flete actual:', flete);
     
     // Eliminar todo excepto números
     const cleanValue = value.replace(/[^0-9]/g, '');
+    console.log('🔍 handleFleteChange - cleanValue:', cleanValue);
     
     // Formatear con puntos de miles para mostrar
     const formatted = cleanValue ? parseInt(cleanValue).toLocaleString('es-CO') : '';
+    console.log('🔍 handleFleteChange - formatted:', formatted);
+    
     setFlete(formatted);
+    console.log('🔍 handleFleteChange - DESPUÉS de setFlete');
+    
+    // Actualizar la ref inmediatamente (sin causar re-render)
+    fleteRef.current = cleanValue ? parseInt(cleanValue) : 0;
+    console.log('🔍 handleFleteChange - fleteRef.current:', fleteRef.current);
     
     // Limpiar timeout anterior si existe
     if (fleteDebounceTimer.current) {
@@ -220,12 +241,10 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     
     // Enviar datos financieros después de 500ms de inactividad
     fleteDebounceTimer.current = setTimeout(() => {
-      // Marcar que la edición ha terminado
-      isEditingFlete.current = false;
-      
+      console.log('🔍 handleFleteChange - DEBOUNCE ejecutándose');
       if (onFinancialDataChange) {
         const descuentoTotal = calcularDescuentoTotal();
-        const fleteValue = cleanValue ? parseInt(cleanValue) : 0;
+        const fleteValue = fleteRef.current;
         const subtotalConDescuento = calcularSubtotalConDescuento();
         const ivaValue = Math.round((subtotalConDescuento + fleteValue) * 0.19 * 100) / 100;
         const totalValue = Math.round((subtotalConDescuento + fleteValue + ivaValue) * 100) / 100;
@@ -237,6 +256,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
           total: totalValue
         };
         
+        console.log('🔍 handleFleteChange - ENVIANDO financialData:', financialData);
         onFinancialDataChange(financialData);
       }
     }, 500);
@@ -310,18 +330,17 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     return Math.round(totalCalculado * 100) / 100;
   };
 
-  // Efecto para enviar datos financieros automáticamente cuando cambien los productos (NO flete, ya que se maneja con debounce)
+  // Efecto para enviar datos financieros automáticamente cuando cambien los productos
   useEffect(() => {
-    // NO ejecutar este efecto si el usuario está editando el flete
-    if (isEditingFlete.current) {
-      return;
-    }
+    console.log('🔍 useEffect PRODUCTOS - productos.length:', productos.length);
+    console.log('🔍 useEffect PRODUCTOS - fleteRef.current:', fleteRef.current);
+    console.log('🔍 useEffect PRODUCTOS - flete (estado):', flete);
     
-    if (onFinancialDataChange) {
+    if (onFinancialDataChange && productos.length > 0) {
       const descuentoTotal = calcularDescuentoTotal();
       
-      // Calcular valores directamente - usar el valor actual de flete de forma segura
-      const fleteValue = flete ? parseInt(flete.replace(/\./g, '')) : 0;
+      // Usar la ref del flete (no el estado) para evitar re-renders innecesarios
+      const fleteValue = fleteRef.current;
       const subtotalConDescuento = calcularSubtotalConDescuento();
       // Redondear IVA a 2 decimales
       const ivaValue = Math.round((subtotalConDescuento + fleteValue) * 0.19 * 100) / 100;
@@ -335,9 +354,10 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         total: totalValue
       };
       
+      console.log('🔍 useEffect PRODUCTOS - ENVIANDO financialData:', financialData);
       onFinancialDataChange(financialData);
     }
-  }, [productos]); // Solo productos - flete se maneja con debounce en handleFleteChange
+  }, [productos, onFinancialDataChange]); // Solo productos y callback - flete se lee de la ref
 
   // Función para validar y formatear el descuento
   const handleDescuentoChange = (value) => {

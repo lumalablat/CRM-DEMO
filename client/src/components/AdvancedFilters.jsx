@@ -23,19 +23,43 @@ export default function AdvancedFilters({
     const fetchCities = async () => {
       try {
         setLoadingCities(true);
+        
+        // TEMPORAL: Usar ciudades de prueba hasta resolver el problema de la API
+        const testCities = [
+          { id: 5036, name: 'ANGELÓPOLIS', value: 5036 },
+          { id: 5045, name: 'APARTADÓ', value: 5045 },
+          { id: 63001, name: 'ARMENIA', value: 63001 },
+          { id: 8001, name: 'BARRANQUILLA', value: 8001 },
+          { id: 5088, name: 'BELLO', value: 5088 },
+          { id: 5001, name: 'MEDELLÍN', value: 5001 },
+          { id: 11001, name: 'BOGOTÁ', value: 11001 },
+          { id: 76001, name: 'CALI', value: 76001 },
+          { id: 13001, name: 'CARTAGENA', value: 13001 },
+          { id: 54001, name: 'CÚCUTA', value: 54001 }
+        ];
+        
+        console.log('🔍 Usando ciudades de prueba:', testCities.length);
+        setCities(testCities);
+        setLoadingCities(false);
+        return; // Salir temprano para usar datos de prueba
+        
+        // Código original comentado temporalmente
         const response = await clientService.getCities();
         
         // Validar que la respuesta sea un array válido
         const citiesData = Array.isArray(response.data) ? response.data : [];
         
-        // Filtrar ciudades válidas en el cliente también
+        // Filtrar ciudades válidas y mapear para compatibilidad
         const validCities = citiesData.filter(city => 
           city && 
           typeof city === 'object' && 
           city.name && 
           typeof city.name === 'string' && 
           city.name.trim().length > 0
-        );
+        ).map(city => ({
+          ...city,
+          value: city.id // Asegurar que tenga la propiedad value para compatibilidad
+        }));
         
         setCities(validCities);
       } catch (error) {

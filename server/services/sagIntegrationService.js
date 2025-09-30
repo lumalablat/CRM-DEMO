@@ -120,7 +120,7 @@ export class SagIntegrationService {
 
   buildSagXml(clientData) {
     // Mapear datos del cliente a la estructura requerida por SAG
-    const naturaleza = clientData.naturaleza === 'S' ? 'N' : 'J'; // S=Natural, N=Jurídica
+    const naturaleza = clientData.naturaleza === 'N' ? 'N' : 'J'; // N=Natural, J=Jurídica
     const tipoDocumento = this.mapTipoDocumento(clientData.tipo_documento);
     const tipoTercero = clientData.es_retenedor_fuente ? 'C' : 'S'; // C=Contribuyente, S=Sin responsabilidad
     
@@ -144,7 +144,7 @@ export class SagIntegrationService {
       return '';
     };
     
-    // Construir atributos del cliente, omitiendo campos vacíos
+    // Construir atributos del cliente según el ejemplo proporcionado
     const clienteAttributes = [
       includeField('actividadComercial', clientData.actividad_comercial_nombre || 'OTROS'),
       includeField('codigoDaneCiudad', clientData.ciudad_nombre || 'MEDELLIN'),
@@ -164,19 +164,18 @@ export class SagIntegrationService {
       includeField('iva', clientData.iva ? 'S' : 'N'),
       includeField('activoComercial', 'S'),
       includeField('activo', 'S'),
+      includeField('rut', clientData.rut || ''),
+      includeField('tipoCliente', clientData.tipo_cliente || ''),
       includeField('comisionVentas', '0'),
       includeField('comisionCobros', '0'),
       includeField('descuento', '0'),
       includeField('descuentoPp', '0'),
       includeField('precioVenta', '1'),
       includeField('cupoMaximo', '999999999'),
-      includeField('apellido1', clientData.primer_apellido),
-      includeField('apellido2', clientData.segundo_apellido),
-      includeField('nombre1', clientData.primer_nombre),
-      includeField('nombre2', clientData.segundo_nombre),
-      includeField('habeasData', clientData.habeas_data || 'N'),
-      includeField('generafacelectronica', generafacelectronica),
-      includeField('emailFacElectronica', emailFacElectronica)
+      includeField('apellido1', clientData.primer_apellido || ''),
+      includeField('apellido2', clientData.segundo_apellido || ''),
+      includeField('nombre1', clientData.primer_nombre || ''),
+      includeField('nombre2', clientData.segundo_nombre || '')
     ].filter(attr => attr !== ''); // Filtrar atributos vacíos
     
     // Construir XML de cliente según el manual
@@ -470,6 +469,121 @@ export class SagIntegrationService {
 
     } catch (error) {
       console.error('❌ Error en integración SAG:', error);
+      
+      logData.sagStatus = 'fallido';
+      logData.sagMessage = 'Error interno del sistema';
+      logData.errorDetails = error.message;
+      logData.responseTime = Date.now() - startTime;
+
+      try {
+        logData.jsonFilePath = await this.saveLogToJson(logData);
+        await this.saveLogToDatabase(logData);
+      } catch (logError) {
+        console.error('Error guardando logs de error:', logError);
+      }
+
+      return {
+        success: false,
+        status: 'fallido',
+        message: 'Error interno del sistema',
+        error: error.message
+      };
+    }
+  }
+
+  // Función específica para enviar clientes existentes a SAG
+  async sendClientToSAG(clientId, user, userIp = null) {
+    const startTime = Date.now();
+    let logData = {
+      userId: user.id,
+      userName: user.full_name || user.name,
+      userEmail: user.email,
+      operationType: 'enviar_cliente_existente',
+      clientId: clientId,
+      clientName: '',
+      sagStatus: 'pendiente',
+      sagMessage: '',
+      responseTime: 0,
+      jsonFilePath: '',
+      userIp: userIp,
+      requestXml: '',
+      responseXml: '',
+      errorDetails: '',
+      timestamp: new Date().toISOString()
+    };
+
+    try {
+      // 1. Obtener datos del cliente con relaciones
+      console.log(`🔄 Enviando cliente existente ${clientId} a SAG`);
+      const clientData = await this.getClientDataWithRelations(clientId);
+      
+      if (!clientData) {
+        throw new Error('Cliente no encontrado');
+      }
+
+      logData.clientName = clientData.full_name || clientData.nombre || 'Sin nombre';
+
+      // 2. Construir XML para SAG
+      const requestXml = this.buildSagXml(clientData);
+      logData.requestXml = requestXml;
+
+      // 3. Enviar a SAG
+      console.log('📤 Enviando datos a SAG...');
+      const sagResponse = await this.sendToSag(requestXml);
+      
+      logData.responseTime = sagResponse.responseTime;
+      logData.responseXml = sagResponse.responseXml || '';
+
+      // 4. Procesar respuesta
+      if (sagResponse.success) {
+        const parsedResponse = this.parseSagResponse(sagResponse.responseXml);
+        logData.sagStatus = parsedResponse.status;
+        logData.sagMessage = parsedResponse.message;
+        
+        console.log(`✅ Respuesta SAG: ${parsedResponse.status} - ${parsedResponse.message}`);
+      } else {
+        logData.sagStatus = 'fallido';
+        
+        // Determinar el tipo de error y mensaje apropiado
+        if (sagResponse.errorType === 'TypeError' && sagResponse.errorCode === 'ENOTFOUND') {
+          logData.sagMessage = 'Servidor SAG no encontrado - Verificar conectividad';
+          logData.errorDetails = `DNS Error: ${sagResponse.error}`;
+        } else if (sagResponse.errorType === 'TypeError' && sagResponse.errorCode === 'ECONNREFUSED') {
+          logData.sagMessage = 'Conexión rechazada por SAG - Servidor puede estar caído';
+          logData.errorDetails = `Connection Refused: ${sagResponse.error}`;
+        } else if (sagResponse.errorType === 'TypeError' && sagResponse.errorCode === 'ETIMEDOUT') {
+          logData.sagMessage = 'Timeout de conexión con SAG - Servidor no responde';
+          logData.errorDetails = `Timeout: ${sagResponse.error}`;
+        } else {
+          logData.sagMessage = 'Error de conexión con SAG';
+          logData.errorDetails = `${sagResponse.errorType || 'Unknown'}: ${sagResponse.error}`;
+        }
+        
+        console.log(`❌ Error SAG: ${logData.sagMessage}`);
+        console.log(`🔍 Detalles: ${logData.errorDetails}`);
+      }
+
+      // 5. Guardar logs
+      logData.jsonFilePath = await this.saveLogToJson({
+        ...logData,
+        clientData,
+        sagResponse
+      });
+
+      const logId = await this.saveLogToDatabase(logData);
+      
+      console.log(`📋 Log guardado con ID: ${logId}`);
+
+      return {
+        success: logData.sagStatus === 'exitoso',
+        status: logData.sagStatus,
+        message: logData.sagMessage,
+        logId: logId,
+        responseTime: logData.responseTime
+      };
+
+    } catch (error) {
+      console.error('❌ Error en sendClientToSAG:', error);
       
       logData.sagStatus = 'fallido';
       logData.sagMessage = 'Error interno del sistema';

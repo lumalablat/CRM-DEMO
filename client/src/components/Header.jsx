@@ -26,25 +26,6 @@ export default function Header({ sidebarOpen, setSidebarOpen, showMenuButton = t
             </button>
           )}
           
-          <div className="hidden lg:block">
-            <nav className="flex" aria-label="Breadcrumb">
-              <ol className="inline-flex items-center space-x-1 md:space-x-3">
-                <li className="inline-flex items-center">
-                  <span className="text-sm font-medium text-gray-500">
-                    Sistema CRM
-                  </span>
-                </li>
-                <li>
-                  <div className="flex items-center">
-                    <FiChevronDown className="w-4 h-4 text-gray-400 rotate-[-90deg]" />
-                    <span className="ml-1 text-sm font-medium text-gray-900">
-                      Dashboard
-                    </span>
-                  </div>
-                </li>
-              </ol>
-            </nav>
-          </div>
         </div>
 
         {/* Right Side - Actions & User Menu */}

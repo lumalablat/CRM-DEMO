@@ -84,6 +84,11 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
 
   // Estados para el formulario de productos
   const [productos, setProductos] = useState([]);
+  
+  // Estado para datos iniciales (SOLO se establece una vez al cargar)
+  const [initialFinancialDataOnce, setInitialFinancialDataOnce] = useState(null);
+  
+  // Estado para datos financieros actuales (cambia constantemente con cálculos)
   const [financialData, setFinancialData] = useState({
     flete: 0,
     descuentoValue: 0,
@@ -109,6 +114,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
     } else if (!isOpen) {
       // Limpiar datos cuando se cierra el modal
       setProductos([]);
+      setInitialFinancialDataOnce(null); // Limpiar datos iniciales
       setFinancialData({
         flete: 0,
         descuentoValue: 0,
@@ -259,25 +265,25 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       console.log('🔍 Debug - Productos mapeados finales:', mappedProducts);
       setProductos(mappedProducts);
       
-      // Mapear datos financieros - SOLO si no hay datos financieros ya calculados
+      // Establecer datos financieros iniciales SOLO UNA VEZ (no cambia después)
       console.log('🔍 DEBUG - quote.flete:', quote.flete, 'tipo:', typeof quote.flete);
-      console.log('🔍 DEBUG - financialData actual antes de cargar:', financialData);
+      console.log('🔍 DEBUG - Estableciendo initialFinancialDataOnce');
       
-      // Solo establecer datos financieros si no hay datos ya calculados
-      if (!financialData || (financialData.descuentoValue === 0 && financialData.flete === 0 && financialData.iva === 0 && financialData.total === 0)) {
-        console.log('🔍 DEBUG - Estableciendo datos financieros desde la base de datos');
-        const initialFinancialData = {
-          flete: quote.flete && quote.flete > 0 ? quote.flete : '', // Si es 0, usar string vacío
-          descuentoValue: quote.descuento_value || 0,
-          iva: quote.iva || 0,
-          total: quote.total || 0
-        };
-        setFinancialData(initialFinancialData);
-        // También actualizar la ref
-        financialDataRef.current = initialFinancialData;
-      } else {
-        console.log('🔍 DEBUG - NO sobrescribiendo financialData - ya hay datos calculados');
-      }
+      const initialData = {
+        flete: quote.flete || 0,
+        descuentoValue: quote.descuento_value || 0,
+        iva: quote.iva || 0,
+        total: quote.total || 0
+      };
+      
+      // Establecer datos iniciales SOLO UNA VEZ (para ProductForm)
+      setInitialFinancialDataOnce(initialData);
+      
+      // También establecer financialData actual (para display/cálculos)
+      setFinancialData(initialData);
+      financialDataRef.current = initialData;
+      
+      console.log('🔍 DEBUG - initialFinancialDataOnce establecido:', initialData);
       
       // Buscar el cliente para mostrar en el campo de búsqueda
       if (quote.client_id) {
@@ -910,7 +916,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
                   onProductosChange={handleProductosChange}
                   onFinancialDataChange={handleFinancialDataChange}
                   initialProducts={productos}
-                  initialFinancialData={financialData}
+                  initialFinancialData={initialFinancialDataOnce || { flete: 0, descuentoValue: 0, iva: 0, total: 0 }}
                 />
               </div>
             </form>

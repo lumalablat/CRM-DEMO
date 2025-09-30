@@ -548,52 +548,6 @@ export async function updateClient(req, res) {
   }
 }
 
-// Función para cambiar estado del cliente (activar/inactivar)
-export async function toggleClientStatus(req, res) {
-  try {
-    const { id } = req.params;
-    console.log(`🔄 Toggling status for client with ID: ${id}`);
-    
-    // Primero obtenemos el estado actual
-    const [currentClient] = await query('SELECT estado FROM clients WHERE id = ?', [id]);
-    
-    if (!currentClient) {
-      return res.status(404).json({ message: 'Cliente no encontrado' });
-    }
-    
-    const currentStatus = currentClient.estado;
-    const newStatus = currentStatus === 1 ? 0 : 1;
-    const action = newStatus === 1 ? 'activado' : 'inactivado';
-    
-    console.log(`🔄 Changing status from ${currentStatus} to ${newStatus} (${action})`);
-    
-    // Actualizar el estado
-    const result = await query(`
-      UPDATE clients 
-      SET 
-        estado = ?, 
-        updated_at = CONVERT_TZ(NOW(), @@session.time_zone, '-05:00'),
-        updated_by = ?,
-        deleted_at = ${newStatus === 0 ? "CONVERT_TZ(NOW(), @@session.time_zone, '-05:00')" : 'NULL'}
-      WHERE id = ?
-    `, [newStatus, req.user?.id || null, id]);
-    
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: 'Cliente no encontrado' });
-    }
-    
-    res.json({ 
-      message: `Cliente ${action} exitosamente`,
-      newStatus: newStatus
-    });
-  } catch (error) {
-    console.error('Error toggling client status:', error);
-    res.status(500).json({ 
-      message: 'Error al cambiar estado del cliente',
-      error: error.message 
-    });
-  }
-}
 
 // Obtener ciudades únicas para filtros
 export async function getCities(req, res) {
@@ -974,6 +928,77 @@ export async function getClientsStats(req, res) {
     res.status(500).json({
       success: false,
       message: 'Error al obtener estadísticas de clientes',
+      error: error.message
+    });
+  }
+}
+
+// Función para enviar cliente a SAG
+export async function sendClientToSAG(req, res) {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+
+    console.log(`🚀 Enviando cliente ${id} a SAG...`);
+
+    // Obtener los datos del cliente
+    const clients = await query('SELECT * FROM clients WHERE id = ?', [id]);
+    
+    if (!clients || clients.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Cliente no encontrado'
+      });
+    }
+
+    const client = clients[0];
+
+    // Verificar si ya fue enviado a SAG
+    if (client.enviado_sag === 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Este cliente ya fue enviado a SAG'
+      });
+    }
+
+    // Obtener IP del usuario
+    const userIp = req.ip || req.connection.remoteAddress;
+
+    // Enviar a SAG usando el servicio de integración
+    const sagResponse = await sagIntegrationService.sendClientToSAG(id, req.user, userIp);
+
+    if (sagResponse.success) {
+      // Actualizar el campo enviado_sag a 1
+      await query(
+        'UPDATE clients SET enviado_sag = 1, updated_at = NOW(), updated_by = ? WHERE id = ?',
+        [userId, id]
+      );
+
+      console.log(`✅ Cliente ${id} enviado exitosamente a SAG`);
+
+      res.json({
+        success: true,
+        message: 'Cliente enviado exitosamente a SAG',
+        data: {
+          clientId: id,
+          sagResponse: sagResponse.data
+        }
+      });
+    } else {
+      console.error(`❌ Error enviando cliente ${id} a SAG:`, sagResponse.error);
+      
+      res.status(500).json({
+        success: false,
+        message: 'Error al enviar cliente a SAG',
+        error: sagResponse.error
+      });
+    }
+
+  } catch (error) {
+    console.error('❌ Error en sendClientToSAG:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error interno del servidor',
       error: error.message
     });
   }
