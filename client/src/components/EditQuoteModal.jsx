@@ -436,17 +436,9 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
 
   // Función para manejar cambios en datos financieros
   const handleFinancialDataChange = useCallback((data) => {
-    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange recibido:', data);
-    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - descuentoValue específico:', data.descuentoValue);
-    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - flete específico:', data.flete);
-    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - iva específico:', data.iva);
-    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - total específico:', data.total);
-    
     // Actualizar tanto el estado como la ref
     setFinancialData(data);
     financialDataRef.current = data;
-    
-    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - financialDataRef.current actualizado:', financialDataRef.current);
   }, []);
 
   // Función para validar si la información del cliente está completa
@@ -508,12 +500,6 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
     try {
       setLoading(true);
       
-      // LOG CRÍTICO: Verificar el estado de financialData en el momento del submit
-      console.log('🔍 CRÍTICO - handleSubmit - financialData estado:', financialData);
-      console.log('🔍 CRÍTICO - handleSubmit - financialDataRef.current:', financialDataRef.current);
-      console.log('🔍 CRÍTICO - handleSubmit - financialDataRef.descuentoValue:', financialDataRef.current.descuentoValue);
-      console.log('🔍 CRÍTICO - handleSubmit - ¿Es 0?:', financialDataRef.current.descuentoValue === 0);
-      
       // Preparar datos para envío - USAR LA REF, NO EL ESTADO
       const quoteData = {
         client_id: parseInt(formData.client_id),
@@ -533,10 +519,6 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         descuento: financialDataRef.current.descuentoValue,
         financialData: financialDataRef.current // Incluir todos los datos financieros desde la ref
       };
-
-      console.log('🔍 Debug Frontend - Datos a enviar para edición:', JSON.stringify(quoteData, null, 2));
-      console.log('🔍 Debug Frontend - forma_pago específico:', quoteData.forma_pago, 'tipo:', typeof quoteData.forma_pago);
-      console.log('🔍 Debug Frontend - formData.forma_pago original:', formData.forma_pago, 'tipo:', typeof formData.forma_pago);
 
       await quotesStoreService.updateQuote(quoteId, quoteData);
       onSuccess();
