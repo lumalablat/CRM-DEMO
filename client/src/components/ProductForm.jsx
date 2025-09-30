@@ -195,14 +195,15 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     return subtotal;
   };
 
-  // Función para formatear el flete con puntos
+  // Función para formatear el flete
   const handleFleteChange = (value) => {
-    // Solo permitir números
+    // Eliminar todo excepto números
     const cleanValue = value.replace(/[^0-9]/g, '');
-    setFlete(cleanValue);
     
-    // Enviar datos financieros actualizados
-    setTimeout(() => sendFinancialData(), 100);
+    // Formatear con puntos de miles para mostrar
+    const formatted = cleanValue ? parseInt(cleanValue).toLocaleString('es-CO') : '';
+    setFlete(formatted);
+    // El useEffect se encargará de enviar los datos automáticamente
   };
 
 
@@ -273,34 +274,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     return Math.round(totalCalculado * 100) / 100;
   };
 
-  // Función para enviar datos financieros al componente padre (llamada manual)
-  const sendFinancialData = useCallback(() => {
-    console.log('🔍 Debug ProductForm - sendFinancialData INICIANDO');
-    console.log('🔍 Debug ProductForm - sendFinancialData - onFinancialDataChange existe:', !!onFinancialDataChange);
-    if (onFinancialDataChange) {
-      const descuentoTotal = calcularDescuentoTotal();
-      console.log('🔍 Debug ProductForm - sendFinancialData:', {
-        productos: productos.length,
-        descuentoTotal,
-        flete: getFleteValue(),
-        iva: calcularIVA(),
-        total: calcularTotal()
-      });
-      
-      const financialData = {
-        flete: getFleteValue(),
-        descuentoValue: descuentoTotal,
-        iva: calcularIVA(),
-        total: calcularTotal()
-      };
-      console.log('🔍 Debug ProductForm - sendFinancialData - Enviando financialData:', financialData);
-      onFinancialDataChange(financialData);
-    } else {
-      console.log('🔍 Debug ProductForm - sendFinancialData - onFinancialDataChange NO EXISTE');
-    }
-  }, [onFinancialDataChange, productos, flete]);
-
-  // Efecto para enviar datos financieros automáticamente cuando cambien los productos
+  // Efecto para enviar datos financieros automáticamente cuando cambien los productos o flete
   useEffect(() => {
     if (onFinancialDataChange) {
       const descuentoTotal = calcularDescuentoTotal();
@@ -308,8 +282,10 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
       // Calcular valores directamente sin depender de estados que puedan no haberse actualizado
       const fleteValue = flete ? parseInt(flete.replace(/\./g, '')) : 0;
       const subtotalConDescuento = calcularSubtotalConDescuento();
-      const ivaValue = (subtotalConDescuento + fleteValue) * 0.19;
-      const totalValue = subtotalConDescuento + fleteValue + ivaValue;
+      // Redondear IVA a 2 decimales
+      const ivaValue = Math.round((subtotalConDescuento + fleteValue) * 0.19 * 100) / 100;
+      // Redondear total a 2 decimales
+      const totalValue = Math.round((subtotalConDescuento + fleteValue + ivaValue) * 100) / 100;
       
       const financialData = {
         flete: fleteValue,
@@ -320,7 +296,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
       
       onFinancialDataChange(financialData);
     }
-  }, [productos, onFinancialDataChange, flete]);
+  }, [productos, flete]); // Removido onFinancialDataChange de dependencias para evitar loops
 
   // Función para validar y formatear el descuento
   const handleDescuentoChange = (value) => {
