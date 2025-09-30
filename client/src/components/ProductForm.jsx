@@ -220,12 +220,30 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Función para calcular el descuento total
   const calcularDescuentoTotal = () => {
-    return productos.reduce((total, producto) => {
-      const precioOriginal = producto.precio * producto.cantidad;
-      const precioConDescuento = producto.subtotal;
-      const descuento = precioOriginal - precioConDescuento;
+    console.log('🔍 Debug calcularDescuentoTotal - Iniciando cálculo con productos:', productos.length);
+    
+    const descuentoTotal = productos.reduce((total, producto) => {
+      const precioOriginal = parseFloat(producto.precio) * parseFloat(producto.cantidad);
+      const descuentoDecimal = typeof producto.descuento === 'string' 
+        ? convertirDescuentoADecimal(producto.descuento)
+        : parseFloat(producto.descuento) || 0;
+      const descuento = precioOriginal * descuentoDecimal;
+      
+      console.log('🔍 Debug calcularDescuentoTotal - Producto:', {
+        codigo: producto.codigo,
+        precio: producto.precio,
+        cantidad: producto.cantidad,
+        descuento: producto.descuento,
+        descuentoDecimal,
+        precioOriginal,
+        descuentoCalculado: descuento
+      });
+      
       return total + descuento;
     }, 0);
+    
+    console.log('🔍 Debug calcularDescuentoTotal - Total calculado:', descuentoTotal);
+    return descuentoTotal;
   };
 
   // Función para calcular el porcentaje de descuento
@@ -257,31 +275,87 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Función para enviar datos financieros al componente padre (llamada manual)
   const sendFinancialData = useCallback(() => {
+    console.log('🔍 Debug ProductForm - sendFinancialData INICIANDO');
+    console.log('🔍 Debug ProductForm - sendFinancialData - onFinancialDataChange existe:', !!onFinancialDataChange);
     if (onFinancialDataChange) {
+      const descuentoTotal = calcularDescuentoTotal();
+      console.log('🔍 Debug ProductForm - sendFinancialData:', {
+        productos: productos.length,
+        descuentoTotal,
+        flete: getFleteValue(),
+        iva: calcularIVA(),
+        total: calcularTotal()
+      });
+      
       const financialData = {
         flete: getFleteValue(),
-        descuentoValue: calcularDescuentoTotal(),
+        descuentoValue: descuentoTotal,
         iva: calcularIVA(),
         total: calcularTotal()
       };
+      console.log('🔍 Debug ProductForm - sendFinancialData - Enviando financialData:', financialData);
       onFinancialDataChange(financialData);
+    } else {
+      console.log('🔍 Debug ProductForm - sendFinancialData - onFinancialDataChange NO EXISTE');
     }
   }, [onFinancialDataChange, productos, flete]);
 
+  // Efecto para enviar datos financieros automáticamente cuando cambien los productos
+  useEffect(() => {
+    // Contador para detectar loops infinitos
+    if (!window.useEffectCounter) window.useEffectCounter = 0;
+    window.useEffectCounter++;
+    
+    console.log('🔍 Debug ProductForm - useEffect EJECUTÁNDOSE #' + window.useEffectCounter + ' - productos cambiaron, enviando datos financieros');
+    console.log('🔍 Debug ProductForm - useEffect - productos.length:', productos.length);
+    console.log('🔍 Debug ProductForm - useEffect - onFinancialDataChange existe:', !!onFinancialDataChange);
+    console.log('🔍 Debug ProductForm - useEffect - flete actual:', flete);
+    
+    if (onFinancialDataChange) {
+      const descuentoTotal = calcularDescuentoTotal();
+      console.log('🔍 Debug ProductForm - useEffect - descuentoTotal calculado:', descuentoTotal);
+      
+      // Calcular valores directamente sin depender de estados que puedan no haberse actualizado
+      const fleteValue = flete ? parseInt(flete.replace(/\./g, '')) : 0;
+      const subtotalConDescuento = calcularSubtotalConDescuento();
+      const ivaValue = (subtotalConDescuento + fleteValue) * 0.19;
+      const totalValue = subtotalConDescuento + fleteValue + ivaValue;
+      
+      const financialData = {
+        flete: fleteValue,
+        descuentoValue: descuentoTotal,
+        iva: ivaValue,
+        total: totalValue
+      };
+      
+      // LOG CRÍTICO: Verificar exactamente qué se está enviando
+      console.log('🔍 ANTES de enviar - descuentoCalculado:', descuentoTotal);
+      console.log('🔍 ANTES de enviar - objetoFinancial completo:', financialData);
+      console.log('🔍 ANTES de enviar - ¿Son iguales?:', descuentoTotal === financialData.descuentoValue);
+      
+      onFinancialDataChange(financialData);
+      
+      console.log('🔍 Debug ProductForm - useEffect - DESPUÉS de llamar onFinancialDataChange');
+    } else {
+      console.log('🔍 Debug ProductForm - useEffect - onFinancialDataChange NO EXISTE, no se envían datos');
+    }
+  }, [productos, onFinancialDataChange, flete]);
+
+  // Debug: Log cuando cambien las dependencias del useEffect
+  useEffect(() => {
+    console.log('🔍 Debug ProductForm - DEPENDENCIAS CAMBIARON:');
+    console.log('🔍 Debug ProductForm - productos:', productos.length, 'productos');
+    console.log('🔍 Debug ProductForm - onFinancialDataChange:', !!onFinancialDataChange);
+    console.log('🔍 Debug ProductForm - flete:', flete);
+  }, [productos, onFinancialDataChange, flete]);
 
   // Función para validar y formatear el descuento
   const handleDescuentoChange = (value) => {
-    // Solo permitir números, comas y un máximo de 2 decimales
-    const cleanValue = value.replace(/[^0-9,]/g, '');
+    // Solo permitir números enteros (sin decimales)
+    const cleanValue = value.replace(/[^0-9]/g, '');
     
-    // Verificar que solo haya una coma
-    const parts = cleanValue.split(',');
-    if (parts.length > 2) {
-      return;
-    }
-    
-    // Limitar a 2 decimales después de la coma
-    if (parts.length === 2 && parts[1].length > 2) {
+    // Limitar a máximo 3 dígitos (0-999%)
+    if (cleanValue.length > 3) {
       return;
     }
     
@@ -294,8 +368,8 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   // Función para convertir el descuento a decimal
   const convertirDescuentoADecimal = (descuentoStr) => {
     if (!descuentoStr || descuentoStr === '') return 0;
-    // Reemplazar coma por punto para el cálculo
-    const valorNumerico = parseFloat(descuentoStr.replace(',', '.'));
+    // Convertir número entero a decimal (ej: 5 -> 0.05)
+    const valorNumerico = parseFloat(descuentoStr);
     return isNaN(valorNumerico) ? 0 : valorNumerico / 100;
   };
 
@@ -335,7 +409,9 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
       }
 
       // Recalcular el subtotal con el nuevo descuento
-      const descuentoDecimal = convertirDescuentoADecimal(productToEdit.descuento);
+      const descuentoDecimal = typeof productToEdit.descuento === 'string' 
+        ? convertirDescuentoADecimal(productToEdit.descuento)
+        : productToEdit.descuento;
       const precioConDescuento = (parseFloat(productToEdit.precio) || 0) * (1 - descuentoDecimal);
       const subtotalConDescuento = parseFloat(productToEdit.cantidad) * precioConDescuento;
 
@@ -368,7 +444,10 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
       
       setProductos(nuevosProductos);
       onProductosChange(nuevosProductos);
-      sendFinancialData();
+      
+      // Actualizar el descuento general inmediatamente
+      setTimeout(() => sendFinancialData(), 100);
+      
       setShowEditModal(false);
       setProductToEdit(null);
       
@@ -633,11 +712,11 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                 type="text"
                 value={productForm.descuento}
                 onChange={(e) => handleDescuentoChange(e.target.value)}
-                placeholder="Ej: 5,5"
+                placeholder="Ej: 5"
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
               />
               <div className="text-xs text-gray-500 mt-1">
-                Use coma (,)
+                Solo números enteros (ej: 5 = 5%)
               </div>
             </div>
 
@@ -1077,28 +1156,41 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                   </label>
                   <input
                     type="text"
-                    value={productToEdit.descuento ? (productToEdit.descuento * 100).toString().replace('.', ',') : ''}
+                    value={(() => {
+                      // Si descuento es un número decimal (0.05), convertirlo a porcentaje string
+                      if (typeof productToEdit.descuento === 'number') {
+                        return (productToEdit.descuento * 100).toString().replace('.', ',');
+                      }
+                      // Si ya es un string, usarlo directamente
+                      return productToEdit.descuento || '';
+                    })()}
                     onChange={(e) => {
                       const value = e.target.value;
+                      // Solo permitir números, comas y un máximo de 2 decimales
                       const cleanValue = value.replace(/[^0-9,]/g, '');
+                      
+                      // Verificar que solo haya una coma
                       const parts = cleanValue.split(',');
-                      if (parts.length <= 2) {
-                        if (parts.length === 2 && parts[1].length <= 2) {
-                          setProductToEdit({
-                            ...productToEdit,
-                            descuento: cleanValue
-                          });
-                        } else if (parts.length === 1) {
-                          setProductToEdit({
-                            ...productToEdit,
-                            descuento: cleanValue
-                          });
-                        }
+                      if (parts.length > 2) {
+                        return;
                       }
+                      
+                      // Limitar a 2 decimales después de la coma
+                      if (parts.length === 2 && parts[1].length > 2) {
+                        return;
+                      }
+                      
+                      setProductToEdit({
+                        ...productToEdit,
+                        descuento: cleanValue
+                      });
                     }}
-                    placeholder="Ej: 5,5"
+                    placeholder="Ej: 5"
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
                   />
+                  <div className="text-xs text-gray-500 mt-1">
+                    Solo números enteros (ej: 5 = 5%)
+                  </div>
                 </div>
               </div>
 
@@ -1125,7 +1217,9 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                   <span className="text-sm font-medium text-gray-700">Subtotal actualizado:</span>
                   <span className="text-lg font-bold text-blue-900">
                     ${(() => {
-                      const descuentoDecimal = convertirDescuentoADecimal(productToEdit.descuento ? (productToEdit.descuento * 100).toString().replace('.', ',') : '');
+                      const descuentoDecimal = typeof productToEdit.descuento === 'string' 
+                        ? convertirDescuentoADecimal(productToEdit.descuento)
+                        : productToEdit.descuento;
                       const precioConDescuento = productToEdit.precio * (1 - descuentoDecimal);
                       const subtotal = productToEdit.cantidad * precioConDescuento;
                       return formatCurrencyColombian(subtotal);

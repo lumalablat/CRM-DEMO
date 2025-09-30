@@ -678,7 +678,7 @@ export async function getQuoteProducts(req, res) {
           pq.quantity,
           pq.unit_price,
           pq.total_price,
-          0.00 as descuento,
+          pq.descuento,
           pq.created_at,
           pq.updated_at,
           u.full_name as created_by_name,
@@ -1050,11 +1050,12 @@ export async function createQuote(req, res) {
             quantity,
             unit_price,
             total_price,
+            descuento,
             created_by,
             updated_by,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
 
         for (const product of products) {
@@ -1070,6 +1071,7 @@ export async function createQuote(req, res) {
             parseFloat(product.cantidad),
             parseFloat(product.precio),
             productTotal,
+            parseFloat(product.descuento) || 0, // Agregar descuento del producto
             req.user.id, // created_by
             req.user.id  // updated_by
           ]);
@@ -1090,6 +1092,7 @@ export async function createQuote(req, res) {
                 parseFloat(componente.cantidad),
                 parseFloat(componente.precio),
                 componenteTotal,
+                parseFloat(componente.descuento) || 0, // Agregar descuento del componente
                 req.user.id, // created_by
                 req.user.id  // updated_by
               ]);
@@ -1193,7 +1196,9 @@ export async function updateQuote(req, res) {
     }, 0);
 
     const flete = parseFloat(financialData.flete) || 0;
-    const descuentoValue = parseFloat(financialData.descuentoValue) || 0;
+    // El descuento puede venir de financialData.descuentoValue o del campo descuento del nivel raíz
+    const descuentoValue = parseFloat(financialData.descuentoValue) || parseFloat(descuento) || 0;
+    console.log('🔍 Debug Update - descuentoValue calculado:', descuentoValue, 'tipo:', typeof descuentoValue);
     const subtotalConDescuento = subtotal - descuentoValue;
     const iva = parseFloat(financialData.iva) || 0;
     const totalFinal = subtotalConDescuento + flete + iva;
@@ -1232,8 +1237,11 @@ export async function updateQuote(req, res) {
       const formaPagoId = forma_pago !== null && forma_pago !== undefined ? parseInt(forma_pago) : 1; // Valor por defecto: ID 1 (CONTADO)
       console.log('🔍 Debug Update - forma_pago ID recibido:', forma_pago, 'procesado a:', formaPagoId);
       console.log('🔍 Debug Update - tipo_referidos recibido:', tipo_referidos, 'tipo:', typeof tipo_referidos);
-      console.log('🔍 Debug Update - financialData recibido:', financialData);
-      console.log('🔍 Debug Update - iva del financialData:', financialData.iva, 'tipo:', typeof financialData.iva);
+    console.log('🔍 Debug Update - financialData recibido:', financialData);
+    console.log('🔍 Debug Update - iva del financialData:', financialData.iva, 'tipo:', typeof financialData.iva);
+    console.log('🔍 Debug Update - descuento del nivel raíz:', descuento, 'tipo:', typeof descuento);
+    console.log('🔍 Debug Update - financialData.descuentoValue:', financialData.descuentoValue, 'tipo:', typeof financialData.descuentoValue);
+    console.log('🔍 Debug Update - financialData completo:', JSON.stringify(financialData, null, 2));
 
       // Actualizar cotización
       const updateQuery = `
@@ -1274,7 +1282,7 @@ export async function updateQuote(req, res) {
         direccion_entrega,
         ciudad_entrega,
         tipo_inmueble,
-        descuento ?? null,
+        descuentoValue, // Usar el descuento calculado de financialData
         descuentoValue,
         nota_despacho ?? null,
         subtotal,
@@ -1314,11 +1322,12 @@ export async function updateQuote(req, res) {
             quantity,
             unit_price,
             total_price,
+            descuento,
             created_by,
             updated_by,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
         `;
 
         for (const product of products) {
@@ -1334,6 +1343,7 @@ export async function updateQuote(req, res) {
             parseFloat(product.cantidad),
             parseFloat(product.precio),
             productTotal,
+            parseFloat(product.descuento) || 0, // Agregar descuento del producto
             req.user.id,
             req.user.id
           ]);
@@ -1354,6 +1364,7 @@ export async function updateQuote(req, res) {
                 parseFloat(componente.cantidad),
                 parseFloat(componente.precio),
                 componenteTotal,
+                parseFloat(componente.descuento) || 0, // Agregar descuento del componente
                 req.user.id,
                 req.user.id
               ]);

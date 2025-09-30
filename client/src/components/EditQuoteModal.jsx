@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { quotesStoreService } from '../services/quotesStoreService';
 import { clientService } from '../services/api';
@@ -90,6 +90,14 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
     iva: 0,
     total: 0
   });
+  
+  // Ref para guardar financialData de forma segura (evita problemas de timing con useState)
+  const financialDataRef = useRef({
+    flete: 0,
+    descuentoValue: 0,
+    iva: 0,
+    total: 0
+  });
   const [espacios, setEspacios] = useState([]);
 
   // Cargar datos de la cotización cuando se abre el modal
@@ -107,6 +115,13 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         iva: 0,
         total: 0
       });
+      // También limpiar la ref
+      financialDataRef.current = {
+        flete: 0,
+        descuentoValue: 0,
+        iva: 0,
+        total: 0
+      };
       setFormData({
         client_id: '',
         fecha_cotizacion: '',
@@ -244,14 +259,25 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       console.log('🔍 Debug - Productos mapeados finales:', mappedProducts);
       setProductos(mappedProducts);
       
-      // Mapear datos financieros
+      // Mapear datos financieros - SOLO si no hay datos financieros ya calculados
       console.log('🔍 DEBUG - quote.flete:', quote.flete, 'tipo:', typeof quote.flete);
-      setFinancialData({
-        flete: quote.flete && quote.flete > 0 ? quote.flete : '', // Si es 0, usar string vacío
-        descuentoValue: quote.descuento_value || 0,
-        iva: quote.iva || 0,
-        total: quote.total || 0
-      });
+      console.log('🔍 DEBUG - financialData actual antes de cargar:', financialData);
+      
+      // Solo establecer datos financieros si no hay datos ya calculados
+      if (!financialData || (financialData.descuentoValue === 0 && financialData.flete === 0 && financialData.iva === 0 && financialData.total === 0)) {
+        console.log('🔍 DEBUG - Estableciendo datos financieros desde la base de datos');
+        const initialFinancialData = {
+          flete: quote.flete && quote.flete > 0 ? quote.flete : '', // Si es 0, usar string vacío
+          descuentoValue: quote.descuento_value || 0,
+          iva: quote.iva || 0,
+          total: quote.total || 0
+        };
+        setFinancialData(initialFinancialData);
+        // También actualizar la ref
+        financialDataRef.current = initialFinancialData;
+      } else {
+        console.log('🔍 DEBUG - NO sobrescribiendo financialData - ya hay datos calculados');
+      }
       
       // Buscar el cliente para mostrar en el campo de búsqueda
       if (quote.client_id) {
@@ -410,7 +436,17 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
 
   // Función para manejar cambios en datos financieros
   const handleFinancialDataChange = useCallback((data) => {
+    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange recibido:', data);
+    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - descuentoValue específico:', data.descuentoValue);
+    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - flete específico:', data.flete);
+    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - iva específico:', data.iva);
+    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - total específico:', data.total);
+    
+    // Actualizar tanto el estado como la ref
     setFinancialData(data);
+    financialDataRef.current = data;
+    
+    console.log('🔍 Debug EditQuoteModal - handleFinancialDataChange - financialDataRef.current actualizado:', financialDataRef.current);
   }, []);
 
   // Función para validar si la información del cliente está completa
@@ -472,7 +508,13 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
     try {
       setLoading(true);
       
-      // Preparar datos para envío
+      // LOG CRÍTICO: Verificar el estado de financialData en el momento del submit
+      console.log('🔍 CRÍTICO - handleSubmit - financialData estado:', financialData);
+      console.log('🔍 CRÍTICO - handleSubmit - financialDataRef.current:', financialDataRef.current);
+      console.log('🔍 CRÍTICO - handleSubmit - financialDataRef.descuentoValue:', financialDataRef.current.descuentoValue);
+      console.log('🔍 CRÍTICO - handleSubmit - ¿Es 0?:', financialDataRef.current.descuentoValue === 0);
+      
+      // Preparar datos para envío - USAR LA REF, NO EL ESTADO
       const quoteData = {
         client_id: parseInt(formData.client_id),
         fecha_vencimiento: formData.fecha_vencimiento,
@@ -487,9 +529,9 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         tipo_inmueble: parseInt(formData.tipo_inmueble),
         converted_to_order: 0,
         products: productos, // Incluir productos en la cotización
-        // Campos financieros
-        descuento: financialData.descuentoValue,
-        financialData: financialData // Incluir todos los datos financieros
+        // Campos financieros - USAR LA REF
+        descuento: financialDataRef.current.descuentoValue,
+        financialData: financialDataRef.current // Incluir todos los datos financieros desde la ref
       };
 
       console.log('🔍 Debug Frontend - Datos a enviar para edición:', JSON.stringify(quoteData, null, 2));
