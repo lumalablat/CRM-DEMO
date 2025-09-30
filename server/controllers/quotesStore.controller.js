@@ -910,8 +910,22 @@ export async function createQuote(req, res) {
         return sum + productTotal;
       }, 0);
 
+      // NUEVO: Calcular descuento total sumando los descuentos de cada producto
+      const descuentoCalculadoDesdeProductos = products.reduce((sum, product) => {
+        const precioOriginal = parseFloat(product.precio) * parseFloat(product.cantidad);
+        const descuentoProducto = precioOriginal * (parseFloat(product.descuento) || 0);
+        console.log(`🔍 Producto ${product.product_code}: precio=${product.precio}, cantidad=${product.cantidad}, descuento%=${product.descuento}, descuento$=${descuentoProducto}`);
+        return sum + descuentoProducto;
+      }, 0);
+
       const flete = parseFloat(financialData.flete) || 0;
-      const descuentoValue = parseFloat(financialData.descuentoValue) || 0;
+      // USAR EL DESCUENTO CALCULADO DESDE LOS PRODUCTOS en lugar del que viene del frontend
+      const descuentoValue = descuentoCalculadoDesdeProductos;
+      
+      console.log('🔍 Debug Create - Descuento desde productos:', descuentoCalculadoDesdeProductos);
+      console.log('🔍 Debug Create - Descuento desde financialData:', financialData.descuentoValue);
+      console.log('🔍 Debug Create - Descuento a usar (calculado):', descuentoValue);
+      
       const subtotalConDescuento = subtotal - descuentoValue;
       const iva = parseFloat(financialData.iva) || 0;
       const totalFinal = subtotalConDescuento + flete + iva;
@@ -1195,10 +1209,23 @@ export async function updateQuote(req, res) {
       return sum + productTotal;
     }, 0);
 
+    // NUEVO: Calcular descuento total sumando los descuentos de cada producto
+    const descuentoCalculadoDesdeProductos = products.reduce((sum, product) => {
+      const precioOriginal = parseFloat(product.precio) * parseFloat(product.cantidad);
+      const descuentoProducto = precioOriginal * (parseFloat(product.descuento) || 0);
+      console.log(`🔍 Producto ${product.product_code}: precio=${product.precio}, cantidad=${product.cantidad}, descuento%=${product.descuento}, descuento$=${descuentoProducto}`);
+      return sum + descuentoProducto;
+    }, 0);
+
     const flete = parseFloat(financialData.flete) || 0;
-    // El descuento puede venir de financialData.descuentoValue o del campo descuento del nivel raíz
-    const descuentoValue = parseFloat(financialData.descuentoValue) || parseFloat(descuento) || 0;
-    console.log('🔍 Debug Update - descuentoValue calculado:', descuentoValue, 'tipo:', typeof descuentoValue);
+    // USAR EL DESCUENTO CALCULADO DESDE LOS PRODUCTOS en lugar del que viene del frontend
+    const descuentoValue = descuentoCalculadoDesdeProductos;
+    
+    console.log('🔍 Debug Update - Descuento desde productos:', descuentoCalculadoDesdeProductos);
+    console.log('🔍 Debug Update - Descuento desde financialData:', financialData.descuentoValue);
+    console.log('🔍 Debug Update - Descuento a usar (calculado):', descuentoValue);
+    console.log('🔍 Debug Update - descuentoValue final:', descuentoValue, 'tipo:', typeof descuentoValue);
+    
     const subtotalConDescuento = subtotal - descuentoValue;
     const iva = parseFloat(financialData.iva) || 0;
     const totalFinal = subtotalConDescuento + flete + iva;
