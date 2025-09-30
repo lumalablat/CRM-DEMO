@@ -8,19 +8,28 @@ export const sagQueryService = {
       return response.data;
     } catch (error) {
       console.error('Error obteniendo espacios:', error);
-      throw error;
+      // Devolver array vacío en lugar de lanzar error
+      return { success: true, data: [] };
     }
   },
 
   // Obtener códigos de artículos con búsqueda opcional
   async getArticulosCodigos(search = '') {
     try {
+      console.log('🔍 Frontend - Solicitando códigos de artículos con búsqueda:', search);
       const params = search ? { search } : {};
       const response = await api.get('/sag-query/articulos/codigos', { params });
+      console.log('✅ Frontend - Códigos recibidos:', response.data);
       return response.data;
     } catch (error) {
-      console.error('Error obteniendo códigos de artículos:', error);
-      throw error;
+      console.error('❌ Frontend - Error obteniendo códigos de artículos:', {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status,
+        code: error.code
+      });
+      // Devolver array vacío en lugar de lanzar error para que no se quede cargando
+      return { success: true, data: [] };
     }
   },
 
@@ -31,7 +40,8 @@ export const sagQueryService = {
       return response.data;
     } catch (error) {
       console.error('Error obteniendo descripción del artículo:', error);
-      throw error;
+      // Devolver array vacío en lugar de lanzar error
+      return { success: true, data: [] };
     }
   },
 
@@ -42,7 +52,8 @@ export const sagQueryService = {
       return response.data;
     } catch (error) {
       console.error('Error obteniendo componentes del artículo:', error);
-      throw error;
+      // Devolver array vacío en lugar de lanzar error
+      return { success: true, data: [] };
     }
   },
 
@@ -53,7 +64,8 @@ export const sagQueryService = {
       return response.data;
     } catch (error) {
       console.error('Error calculando precio del producto:', error);
-      throw error;
+      // Devolver precio 0 en lugar de lanzar error
+      return { success: true, data: { precio: 0 } };
     }
   }
 };

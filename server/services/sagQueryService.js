@@ -187,6 +187,8 @@ export class SagQueryService {
     
     try {
       console.log(`🌐 Enviando consulta a SAG: ${sagUrl}`);
+      console.log(`🔑 Token SAG: ${SAG_CONFIG.token.substring(0, 10)}...`);
+      console.log(`📋 Método SOAP: ${this.getMethodFromXml(xml)}`);
       
       const response = await fetch(sagUrl, {
         method: 'POST',
@@ -212,14 +214,21 @@ export class SagQueryService {
       };
     } catch (error) {
       const responseTime = Date.now() - startTime;
-      console.error(`❌ Error consultando SAG después de ${responseTime}ms:`, error.message);
+      console.error(`❌ ERROR CRÍTICO consultando SAG después de ${responseTime}ms`);
+      console.error(`❌ Tipo de error: ${error.name}`);
+      console.error(`❌ Código de error: ${error.code || 'N/A'}`);
+      console.error(`❌ Mensaje: ${error.message}`);
+      console.error(`❌ Stack trace:`, error.stack);
+      console.error(`❌ URL destino: ${sagUrl}`);
+      console.error(`❌ Detalles completos del error:`, JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
       
       return {
         success: false,
         error: error.message,
         errorType: error.name,
         errorCode: error.code,
-        responseTime
+        responseTime,
+        sagUrl: sagUrl
       };
     }
   }
@@ -239,8 +248,8 @@ export class SagQueryService {
       const jsonMatch = responseXml.match(/<consultaSagJsonResult>(.*?)<\/consultaSagJsonResult>/s);
       
       if (!jsonMatch) {
-        console.log('❌ No se encontró resultado JSON en la respuesta');
-        console.log('📄 Respuesta XML completa:', responseXml);
+        console.error('❌ No se encontró resultado JSON en la respuesta');
+        console.error('📄 Respuesta XML completa:', responseXml.substring(0, 1000));
         return [];
       }
 
@@ -249,25 +258,36 @@ export class SagQueryService {
       
       // Verificar si es un array vacío
       if (jsonString.trim() === '[]') {
-        console.log('📄 Respuesta: Array vacío');
+        console.log('📄 Respuesta: Array vacío - no hay datos');
         return [];
       }
 
       // Parsear el JSON
       const data = JSON.parse(jsonString);
       
-      // Verificar si es un error
+      // Verificar si es un error de SAG (no de conexión, sino de base de datos)
       if (data.s_estado === 'FALLIDO') {
-        console.error('❌ Error de SAG:', data.s_mensaje);
-        throw new Error(`SAG Error: ${data.s_mensaje}`);
+        console.error('❌ ERROR DE SAG - Estado: FALLIDO');
+        console.error('❌ Mensaje de SAG:', data.s_mensaje);
+        console.error('❌ Este es un error de la base de datos de SAG, NO de conexión');
+        throw new Error(`SAG Database Error: ${data.s_mensaje}`);
+      }
+      
+      // Verificar si el array contiene un objeto de error
+      if (Array.isArray(data) && data.length > 0 && data[0].s_estado === 'FALLIDO') {
+        console.error('❌ ERROR DE SAG EN ARRAY - Estado: FALLIDO');
+        console.error('❌ Mensaje de SAG:', data[0].s_mensaje);
+        console.error('❌ Este es un error de la base de datos de SAG, NO de conexión');
+        throw new Error(`SAG Database Error: ${data[0].s_mensaje}`);
       }
       
       console.log(`✅ JSON parseado exitosamente, ${Array.isArray(data) ? data.length : 1} registros`);
       
       return Array.isArray(data) ? data : [data];
     } catch (error) {
-      console.error('❌ Error parseando respuesta JSON de SAG:', error);
-      console.error('📄 Respuesta completa:', responseXml);
+      console.error('❌ Error parseando respuesta JSON de SAG:', error.message);
+      console.error('📄 Tipo de error:', error.name);
+      console.error('📄 Respuesta completa (primeros 1000 caracteres):', responseXml.substring(0, 1000));
       return [];
     }
   }
