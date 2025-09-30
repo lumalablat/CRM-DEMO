@@ -1,0 +1,522 @@
+import { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { ordersStoreService } from '../services/ordersStoreService';
+import { toast } from 'react-hot-toast';
+import { 
+  FiPackage,
+  FiSearch,
+  FiX,
+  FiClock,
+  FiCheckCircle,
+  FiTruck,
+  FiXCircle,
+  FiEye
+} from 'react-icons/fi';
+
+export default function PedidosTienda() {
+  const { user } = useAuth();
+  const [pedidos, setPedidos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  const [stats, setStats] = useState({
+    total: 0,
+    pendientes: 0,
+    enProceso: 0,
+    enviados: 0,
+    entregados: 0,
+    totalValor: 0
+  });
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    totalPages: 1,
+    totalItems: 0,
+    itemsPerPage: 10
+  });
+  const [filters, setFilters] = useState({
+    estado: [],
+    page: 1,
+    limit: 10
+  });
+
+  useEffect(() => {
+    if (!user || !user.roles || !user.roles.includes('admin')) {
+      toast.error('Acceso denegado. Se requieren permisos de administrador.');
+      return;
+    }
+    
+    loadPedidos();
+    loadStats();
+  }, [user, filters]);
+
+  const loadPedidos = async (search = '') => {
+    try {
+      setLoading(true);
+      const params = {
+        ...filters,
+        search: search.trim()
+      };
+      const response = await ordersStoreService.getOrders(params);
+      setPedidos(response.data || []);
+      
+      if (response.pagination) {
+        setPagination({
+          currentPage: response.pagination.page,
+          totalPages: response.pagination.pages,
+          totalItems: response.pagination.total,
+          itemsPerPage: response.pagination.limit
+        });
+      }
+    } catch (error) {
+      console.error('Error:', error);
+      toast.error('Error cargando pedidos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadStats = async () => {
+    try {
+      const response = await ordersStoreService.getStats();
+      setStats(response.data || { 
+        total: 0, 
+        pendientes: 0, 
+        enProceso: 0, 
+        enviados: 0,
+        entregados: 0,
+        totalValor: 0
+      });
+    } catch (error) {
+      console.error('Error cargando estadísticas:', error);
+    }
+  };
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    setIsSearching(true);
+    
+    try {
+      await Promise.all([
+        loadPedidos(searchTerm),
+        loadStats()
+      ]);
+    } catch (error) {
+      console.error('Error en búsqueda:', error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleClearSearch = async () => {
+    setSearchTerm('');
+    setIsSearching(true);
+    
+    try {
+      await Promise.all([
+        loadPedidos(''),
+        loadStats()
+      ]);
+    } catch (error) {
+      console.error('Error limpiando búsqueda:', error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handlePageChange = (newPage) => {
+    const newFilters = { ...filters, page: newPage };
+    setFilters(newFilters);
+    loadPedidos(searchTerm);
+  };
+
+  const handlePreviousPage = () => {
+    if (pagination.currentPage > 1) {
+      handlePageChange(pagination.currentPage - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (pagination.currentPage < pagination.totalPages) {
+      handlePageChange(pagination.currentPage + 1);
+    }
+  };
+
+  const generatePageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+    const startPage = Math.max(1, pagination.currentPage - Math.floor(maxVisiblePages / 2));
+    const endPage = Math.min(pagination.totalPages, startPage + maxVisiblePages - 1);
+
+    for (let i = startPage; i <= endPage; i++) {
+      pages.push(i);
+    }
+    return pages;
+  };
+
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      minimumFractionDigits: 0
+    }).format(amount);
+  };
+
+  const formatDate = (date) => {
+    if (!date) return '-';
+    if (typeof date === 'string' && date.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      const [year, month, day] = date.split('-');
+      return new Date(year, month - 1, day).toLocaleDateString('es-CO');
+    }
+    return new Date(date).toLocaleDateString('es-CO');
+  };
+
+  const getEstadoColor = (estado) => {
+    // Estados numéricos de la tabla orders
+    switch (parseInt(estado)) {
+      case 1:
+        return 'bg-yellow-100 text-yellow-800'; // Pendiente
+      case 2:
+        return 'bg-blue-100 text-blue-800'; // En Proceso
+      case 3:
+        return 'bg-purple-100 text-purple-800'; // Enviado
+      case 4:
+        return 'bg-green-100 text-green-800'; // Entregado
+      case 5:
+        return 'bg-red-100 text-red-800'; // Cancelado
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getEstadoNombre = (estado) => {
+    // Estados numéricos de la tabla orders
+    switch (parseInt(estado)) {
+      case 1:
+        return 'Pendiente';
+      case 2:
+        return 'En Proceso';
+      case 3:
+        return 'Enviado';
+      case 4:
+        return 'Entregado';
+      case 5:
+        return 'Cancelado';
+      default:
+        return `Estado ${estado}`;
+    }
+  };
+
+  if (!user || !user.roles || !user.roles.includes('admin')) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-gray-900 mb-4">Acceso Denegado</h1>
+          <p className="text-gray-600">Se requieren permisos de administrador para acceder a esta sección.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fade-in">
+      {/* Header */}
+      <div className="mb-8">
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-[#00312D] mb-2">Pedidos Tienda</h1>
+            <p className="text-gray-600 text-lg">Gestión y administración de pedidos de tienda</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Estadísticas */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+        <div className="card-modern">
+          <div className="card-body-modern">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-[#CCFF26] bg-opacity-20 rounded-lg flex items-center justify-center">
+                  <FiPackage className="h-6 w-6 text-[#CCFF26]" />
+                </div>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">Total Pedidos</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                <p className="text-sm text-gray-600">{formatCurrency(stats.totalValor)}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="card-modern">
+          <div className="card-body-modern">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
+                  <FiClock className="h-6 w-6 text-yellow-600" />
+                </div>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">Pendientes</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.pendientes}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="card-modern">
+          <div className="card-body-modern">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <FiClock className="h-6 w-6 text-blue-600" />
+                </div>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">En Proceso</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.enProceso}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="card-modern">
+          <div className="card-body-modern">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                  <FiTruck className="h-6 w-6 text-purple-600" />
+                </div>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">Enviados</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.enviados}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="card-modern">
+          <div className="card-body-modern">
+            <div className="flex items-center">
+              <div className="flex-shrink-0">
+                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                  <FiCheckCircle className="h-6 w-6 text-green-600" />
+                </div>
+              </div>
+              <div className="ml-4">
+                <p className="text-sm font-medium text-gray-600">Entregados</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.entregados}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Buscador */}
+      <div className="bg-white shadow rounded-lg p-6 mb-8">
+        <h3 className="text-lg font-medium text-gray-900 mb-4">Buscar Pedidos</h3>
+        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
+          <div className="flex-1">
+            <div className="relative">
+              <FiSearch className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <input
+                type="text"
+                placeholder="Buscar por ID, cliente..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-12 pr-12 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  <FiX className="h-5 w-5" />
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="bg-[#CCFF26] text-[#1D1D1B] px-6 py-3 rounded-md hover:bg-[#B8E626] transition-colors font-medium flex items-center"
+              disabled={isSearching}
+            >
+              <FiSearch className="h-4 w-4 mr-2" />
+              Buscar
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Tabla de Pedidos */}
+      <div className="bg-white shadow overflow-hidden sm:rounded-md">
+        {loading ? (
+          <div className="text-center py-12">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#CCFF26] mx-auto"></div>
+            <p className="text-gray-500 mt-4">Cargando pedidos...</p>
+          </div>
+        ) : pedidos.length === 0 ? (
+          <div className="text-center py-12">
+            <FiPackage className="mx-auto h-12 w-12 text-gray-400" />
+            <h3 className="mt-2 text-sm font-medium text-gray-900">No hay pedidos</h3>
+            <p className="mt-1 text-sm text-gray-500">
+              {searchTerm ? `No se encontraron pedidos para "${searchTerm}"` : 'No se encontraron pedidos.'}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    No. Pedido
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    No. Cotización
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Cliente
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Valor
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Fecha Creación
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Fecha Entrega
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Creado Por
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Estado
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    No. Pedido
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {pedidos.map((pedido, index) => (
+                  <tr key={`${pedido.id}-${index}`} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                      #{pedido.id}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      #{pedido.quote_id}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {pedido.cliente}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right">
+                      {formatCurrency(pedido.total)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {formatDate(pedido.created_at)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {formatDate(pedido.fecha_entrega)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {pedido.creado_por}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getEstadoColor(pedido.estado)}`}>
+                        {getEstadoNombre(pedido.estado)}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {pedido.pedido || '-'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Controles de Paginación */}
+      {pagination.totalPages > 1 && (
+        <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6 mt-4">
+          <div className="flex-1 flex justify-between sm:hidden">
+            <button
+              onClick={handlePreviousPage}
+              disabled={pagination.currentPage === 1}
+              className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Anterior
+            </button>
+            <button
+              onClick={handleNextPage}
+              disabled={pagination.currentPage === pagination.totalPages}
+              className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Siguiente
+            </button>
+          </div>
+          <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm text-gray-700">
+                Mostrando{' '}
+                <span className="font-medium">
+                  {Math.min((pagination.currentPage - 1) * pagination.itemsPerPage + 1, pagination.totalItems)}
+                </span>{' '}
+                a{' '}
+                <span className="font-medium">
+                  {Math.min(pagination.currentPage * pagination.itemsPerPage, pagination.totalItems)}
+                </span>{' '}
+                de{' '}
+                <span className="font-medium">{pagination.totalItems}</span>{' '}
+                pedidos
+              </p>
+            </div>
+            <div>
+              <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px">
+                <button
+                  onClick={handlePreviousPage}
+                  disabled={pagination.currentPage === 1}
+                  className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span className="sr-only">Anterior</span>
+                  <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+                  </svg>
+                </button>
+                
+                {generatePageNumbers().map((pageNumber) => (
+                  <button
+                    key={pageNumber}
+                    onClick={() => handlePageChange(pageNumber)}
+                    className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
+                      pageNumber === pagination.currentPage
+                        ? 'z-10 bg-[#CCFF26] border-[#CCFF26] text-[#1D1D1B]'
+                        : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
+                    }`}
+                  >
+                    {pageNumber}
+                  </button>
+                ))}
+                
+                <button
+                  onClick={handleNextPage}
+                  disabled={pagination.currentPage === pagination.totalPages}
+                  className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span className="sr-only">Siguiente</span>
+                  <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                  </svg>
+                </button>
+              </nav>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

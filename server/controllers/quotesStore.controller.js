@@ -428,6 +428,69 @@ export async function anularQuote(req, res) {
   }
 }
 
+// Revertir anulación de cotización
+export async function revertirAnulacion(req, res) {
+  try {
+    const { id } = req.params;
+    
+    // Verificar que la cotización existe y está anulada
+    const checkQuery = `
+      SELECT estado, motivo_anulacion 
+      FROM quotes 
+      WHERE id = ?
+    `;
+    
+    const quotes = await query(checkQuery, [id]);
+    
+    if (quotes.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Cotización no encontrada'
+      });
+    }
+    
+    if (quotes[0].estado !== 4) {
+      return res.status(400).json({
+        success: false,
+        message: 'Solo se pueden revertir cotizaciones anuladas'
+      });
+    }
+    
+    // Revertir al estado "Nueva" (6) y limpiar motivo de anulación
+    const updateQuery = `
+      UPDATE quotes 
+      SET estado = 6, motivo_anulacion = NULL, updated_at = NOW()
+      WHERE id = ?
+    `;
+    
+    const result = await query(updateQuery, [id]);
+    
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Error al revertir anulación'
+      });
+    }
+    
+    res.json({
+      success: true,
+      message: 'Anulación revertida exitosamente',
+      data: {
+        id: parseInt(id),
+        estado: 6
+      }
+    });
+    
+  } catch (error) {
+    console.error('Error revirtiendo anulación:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error revirtiendo anulación',
+      error: error.message
+    });
+  }
+}
+
 // Obtener opciones para filtros
 export async function getFilterOptions(req, res) {
   try {

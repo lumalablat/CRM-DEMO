@@ -49,6 +49,28 @@ export const quotesStoreService = {
     }
   },
 
+  // Revertir anulación de cotización
+  async revertirAnulacion(id) {
+    try {
+      const response = await api.put(`/quotes-store/${id}/revertir-anulacion`);
+      return response.data;
+    } catch (error) {
+      console.error('Error revirtiendo anulación:', error);
+      throw error;
+    }
+  },
+
+  // Convertir cotización a pedido
+  async convertToOrder(id) {
+    try {
+      const response = await api.post(`/quotes-store/${id}/convert-to-order`);
+      return response.data;
+    } catch (error) {
+      console.error('Error convirtiendo cotización a pedido:', error);
+      throw error;
+    }
+  },
+
   // Obtener una cotización específica
   async getQuote(id) {
     try {

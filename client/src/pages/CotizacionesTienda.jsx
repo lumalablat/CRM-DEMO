@@ -20,7 +20,10 @@ import {
   FiUser,
   FiHome,
   FiDollarSign,
-  FiDownload
+  FiDownload,
+  FiCopy,
+  FiRotateCcw,
+  FiSend
 } from 'react-icons/fi';
 
 // Componente para números animados
@@ -63,6 +66,7 @@ export default function CotizacionesTienda() {
   const [selectedCotizacion, setSelectedCotizacion] = useState(null);
   const [isExporting, setIsExporting] = useState(false);
   const [motivoAnulacion, setMotivoAnulacion] = useState('');
+  const [duplicatingQuote, setDuplicatingQuote] = useState(null);
   const [stats, setStats] = useState({
     total: 0,
     convertidas: 0,
@@ -205,6 +209,11 @@ export default function CotizacionesTienda() {
       return;
     }
 
+    if (motivoAnulacion.trim().length < 10) {
+      toast.error('El motivo de anulación debe tener al menos 10 caracteres');
+      return;
+    }
+
     try {
       await quotesStoreService.anularQuote(selectedCotizacion.id, motivoAnulacion);
       toast.success('Cotización anulada exitosamente');
@@ -214,7 +223,55 @@ export default function CotizacionesTienda() {
       loadCotizaciones(searchTerm, filters);
       loadStats(searchTerm, filters);
     } catch (error) {
-      toast.error('Error anulando cotización');
+      const errorMessage = error.response?.data?.message || 'Error anulando cotización';
+      toast.error(errorMessage);
+      console.error('Error:', error);
+    }
+  };
+
+  const handleRevertirAnulacion = async (cotizacion) => {
+    // Confirmar antes de revertir
+    const confirmacion = window.confirm(
+      `¿Está seguro que desea revertir la anulación de la cotización #${cotizacion.id}?\n\n` +
+      `Cliente: ${cotizacion.cliente}\n` +
+      `Motivo de anulación: ${cotizacion.motivo_anulacion || 'N/A'}\n\n` +
+      `La cotización volverá al estado "Nueva".`
+    );
+
+    if (!confirmacion) return;
+
+    try {
+      await quotesStoreService.revertirAnulacion(cotizacion.id);
+      toast.success('Anulación revertida exitosamente. La cotización volvió al estado "Nueva".');
+      loadCotizaciones(searchTerm, filters);
+      loadStats(searchTerm, filters);
+    } catch (error) {
+      const errorMessage = error.response?.data?.message || 'Error revirtiendo anulación';
+      toast.error(errorMessage);
+      console.error('Error:', error);
+    }
+  };
+
+  const handleConvertToOrder = async (cotizacion) => {
+    // Confirmar antes de convertir
+    const confirmacion = window.confirm(
+      `¿Está seguro que desea convertir la cotización #${cotizacion.id} a pedido?\n\n` +
+      `Cliente: ${cotizacion.cliente}\n` +
+      `Valor: ${formatCurrency(cotizacion.total)}\n\n` +
+      `Se creará un nuevo pedido y la cotización no podrá ser editada.`
+    );
+
+    if (!confirmacion) return;
+
+    try {
+      toast.loading('Convirtiendo a pedido...', { id: 'convert' });
+      await quotesStoreService.convertToOrder(cotizacion.id);
+      toast.success('🚀 Cotización convertida a pedido exitosamente', { id: 'convert' });
+      loadCotizaciones(searchTerm, filters);
+      loadStats(searchTerm, filters);
+    } catch (error) {
+      const errorMessage = error.response?.data?.message || 'Error convirtiendo a pedido';
+      toast.error(errorMessage, { id: 'convert' });
       console.error('Error:', error);
     }
   };
@@ -311,6 +368,32 @@ export default function CotizacionesTienda() {
     setShowEditModal(true);
   };
 
+  const handleDuplicate = async (cotizacion) => {
+    try {
+      toast.loading('Cargando datos para duplicar...', { id: 'duplicate' });
+      
+      // Cargar los datos completos de la cotización
+      const [quoteResponse, productsResponse] = await Promise.all([
+        quotesStoreService.getQuote(cotizacion.id),
+        quotesStoreService.getQuoteProducts(cotizacion.id)
+      ]);
+      
+      // Preparar datos para duplicar
+      setDuplicatingQuote({
+        ...quoteResponse.data,
+        products: productsResponse.data || []
+      });
+      
+      // Abrir modal de creación con datos pre-cargados
+      setShowCreateModal(true);
+      
+      toast.success('Datos cargados. Modifique lo necesario y guarde.', { id: 'duplicate' });
+    } catch (error) {
+      console.error('Error duplicando cotización:', error);
+      toast.error('Error al cargar datos de la cotización', { id: 'duplicate' });
+    }
+  };
+
   // Función de exportación
   const handleExport = async () => {
     try {
@@ -365,6 +448,7 @@ export default function CotizacionesTienda() {
 
   const handleAnularClick = (cotizacion) => {
     setSelectedCotizacion(cotizacion);
+    setMotivoAnulacion(''); // Limpiar motivo anterior
     setShowAnularModal(true);
   };
 
@@ -807,6 +891,28 @@ export default function CotizacionesTienda() {
                           </div>
                         </button>
                         <button
+                          onClick={() => handleDuplicate(cotizacion)}
+                          className="p-2 text-purple-700 hover:bg-purple-100 rounded-md transition-all duration-200 group relative"
+                          title="Duplicar cotización"
+                        >
+                          <FiCopy className="h-4 w-4" />
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                            Duplicar
+                          </div>
+                        </button>
+                        {cotizacion.estado !== 'Anulada' && cotizacion.estado !== 'Convertida a pedido' && (
+                          <button
+                            onClick={() => handleConvertToOrder(cotizacion)}
+                            className="p-2 text-cyan-700 hover:bg-cyan-100 rounded-md transition-all duration-200 group relative"
+                            title="Convertir a pedido"
+                          >
+                            <FiSend className="h-4 w-4" />
+                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                              Convertir a Pedido
+                            </div>
+                          </button>
+                        )}
+                        <button
                           onClick={() => handleDownloadPDF(cotizacion)}
                           className="p-2 text-blue-700 hover:bg-blue-100 rounded-md transition-all duration-200 group relative"
                           title="Descargar PDF"
@@ -816,7 +922,18 @@ export default function CotizacionesTienda() {
                             Descargar PDF
                           </div>
                         </button>
-                        {cotizacion.estado !== 'Anulada' && (
+                        {cotizacion.estado === 'Anulada' ? (
+                          <button
+                            onClick={() => handleRevertirAnulacion(cotizacion)}
+                            className="p-2 text-orange-700 hover:bg-orange-100 rounded-md transition-all duration-200 group relative"
+                            title="Revertir anulación"
+                          >
+                            <FiRotateCcw className="h-4 w-4" />
+                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                              Revertir Anulación
+                            </div>
+                          </button>
+                        ) : (
                           <button
                             onClick={() => handleAnularClick(cotizacion)}
                             className="p-2 text-red-700 hover:bg-red-100 rounded-md transition-all duration-200 group relative"
@@ -956,7 +1073,11 @@ export default function CotizacionesTienda() {
                 Anular Cotización #{selectedCotizacion.id}
               </h3>
               <button
-                onClick={() => setShowAnularModal(false)}
+                onClick={() => {
+                  setShowAnularModal(false);
+                  setMotivoAnulacion('');
+                  setSelectedCotizacion(null);
+                }}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <FiX className="h-6 w-6" />
@@ -976,28 +1097,40 @@ export default function CotizacionesTienda() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Motivo de anulación *
+                  Motivo de anulación * 
+                  <span className={`ml-2 text-xs ${motivoAnulacion.trim().length < 10 ? 'text-red-500' : 'text-green-500'}`}>
+                    ({motivoAnulacion.trim().length}/10 caracteres mínimo)
+                  </span>
                 </label>
                 <textarea
                   value={motivoAnulacion}
                   onChange={(e) => setMotivoAnulacion(e.target.value)}
                   rows={4}
-                  className="w-full rounded-md border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500"
-                  placeholder="Ingrese el motivo por el cual se anula esta cotización..."
+                  className={`w-full rounded-md shadow-sm border-2 focus:ring-2 focus:ring-red-500 ${
+                    motivoAnulacion.trim().length > 0 && motivoAnulacion.trim().length < 10
+                      ? 'border-red-400 focus:border-red-500 bg-red-50'
+                      : 'border-gray-400 focus:border-red-500'
+                  }`}
+                  placeholder="Ingrese el motivo por el cual se anula esta cotización (mínimo 10 caracteres)..."
                   required
                 />
               </div>
             </div>
             <div className="flex justify-end space-x-3 p-6 border-t border-gray-200">
               <button
-                onClick={() => setShowAnularModal(false)}
+                onClick={() => {
+                  setShowAnularModal(false);
+                  setMotivoAnulacion('');
+                  setSelectedCotizacion(null);
+                }}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleAnular}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                disabled={motivoAnulacion.trim().length < 10}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Anular Cotización
               </button>
@@ -1031,13 +1164,18 @@ export default function CotizacionesTienda() {
       {showCreateModal && (
         <CreateQuoteModal 
           isOpen={showCreateModal}
-          onClose={() => setShowCreateModal(false)}
+          onClose={() => {
+            setShowCreateModal(false);
+            setDuplicatingQuote(null);
+          }}
           onSuccess={() => {
             setShowCreateModal(false);
+            setDuplicatingQuote(null);
             loadCotizaciones(searchTerm, filters);
             loadStats(searchTerm, filters);
             toast.success('Cotización creada exitosamente');
           }}
+          duplicateData={duplicatingQuote}
         />
       )}
     </div>

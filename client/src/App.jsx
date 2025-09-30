@@ -8,6 +8,7 @@ import ResetPassword from './pages/ResetPassword';
 import Clientes from './pages/Clientes';
 import SagLogs from './pages/SagLogs';
 import CotizacionesTienda from './pages/CotizacionesTienda';
+import PedidosTienda from './pages/PedidosTienda';
 import Breadcrumb from './components/Breadcrumb';
 
 function ProtectedRoute({ children }) {
@@ -68,7 +69,7 @@ function AppRoutes() {
           <Route path="roles" element={<GenericPage title="Gestión de Roles" description="Administra los roles y permisos" />} />
           <Route path="productos" element={<GenericPage title="Gestión de Productos" description="Administra el catálogo de productos" />} />
           <Route path="cotizaciones-tienda" element={<CotizacionesTienda />} />
-          <Route path="pedidos-tienda" element={<GenericPage title="Pedidos Tienda" description="Administra los pedidos de la tienda" />} />
+          <Route path="pedidos-tienda" element={<PedidosTienda />} />
           <Route path="recibos-caja-tienda" element={<GenericPage title="Recibos Caja Tienda" description="Gestiona los recibos de caja de la tienda" />} />
           <Route path="proyectos" element={<GenericPage title="Gestión de Proyectos" description="Administra los proyectos del sistema" />} />
           <Route path="especificaciones" element={<GenericPage title="Especificaciones" description="Gestiona las especificaciones técnicas" />} />

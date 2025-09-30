@@ -19,10 +19,11 @@ import {
   FiPackage,
   FiDollarSign,
   FiTrash2,
-  FiEdit3
+  FiEdit3,
+  FiCopy
 } from 'react-icons/fi';
 
-const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
+const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -85,15 +86,80 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
 
   useEffect(() => {
     if (isOpen) {
-      // Solo reiniciar datos si no hay productos agregados (primera vez que se abre)
-      if (productos.length === 0) {
-        // Calcular fecha de vencimiento (15 días después)
+      // Si hay datos de duplicación, cargarlos
+      if (duplicateData) {
+        console.log('🔄 Cargando datos de duplicación:', duplicateData);
+        
+        // Cargar datos del formulario
         const fechaVencimiento = new Date();
         fechaVencimiento.setDate(fechaVencimiento.getDate() + 15);
-        setFormData(prev => ({
-          ...prev,
-          fecha_vencimiento: fechaVencimiento.toISOString().split('T')[0]
-        }));
+        
+        setFormData({
+          client_id: duplicateData.client_id || '',
+          fecha_cotizacion: new Date().toLocaleDateString('es-CO'),
+          fecha_vencimiento: fechaVencimiento.toISOString().split('T')[0],
+          unidad_negocio: duplicateData.unidad_negocio || '',
+          asesor_asignado: user?.full_name || '',
+          tipo_referidos: duplicateData.tipo_referidos || '',
+          referido: duplicateData.referido || '',
+          centro_costo: duplicateData.centro_costo ? duplicateData.centro_costo.toString() : '',
+          forma_pago: duplicateData.forma_pago ? duplicateData.forma_pago.toString() : '',
+          tiempo_entrega: duplicateData.tiempo_entrega || '',
+          direccion_entrega: duplicateData.direccion_entrega || '',
+          ciudad_entrega: duplicateData.ciudad || '',
+          tipo_inmueble: duplicateData.tipo_inmueble_id ? duplicateData.tipo_inmueble_id.toString() : ''
+        });
+        
+        // Establecer el nombre del cliente en el campo de búsqueda si existe
+        if (duplicateData.cliente_nombre) {
+          setClientSearch(duplicateData.cliente_nombre);
+        }
+        
+        // Cargar productos si existen
+        if (duplicateData.products && duplicateData.products.length > 0) {
+          const mappedProducts = duplicateData.products.map(product => ({
+            id: Math.random().toString(36).substr(2, 9), // Nuevo ID temporal
+            tipo: 'padre',
+            espacio: '',
+            codigo: product.codigo || '',
+            descripcion: product.descripcion || '',
+            cantidad: product.cantidad || 1,
+            precio: product.precio || 0,
+            descuento: parseFloat(product.descuento) || 0,
+            subtotal: product.total || ((product.cantidad || 1) * (product.precio || 0)),
+            nota: product.nota || '',
+            componentes: product.componentes ? product.componentes.map(comp => ({
+              id: Math.random().toString(36).substr(2, 9), // Nuevo ID temporal
+              codigo: comp.codigo || '',
+              descripcion: comp.descripcion || '',
+              cantidad: comp.cantidad || 1,
+              precio: comp.precio || 0,
+              descuento: parseFloat(comp.descuento) || 0,
+              subtotal: comp.total || ((comp.cantidad || 1) * (comp.precio || 0)),
+              nota: comp.nota || ''
+            })) : []
+          }));
+          setProductos(mappedProducts);
+        }
+        
+        // Cargar datos financieros
+        setFinancialData({
+          flete: duplicateData.flete || 0,
+          descuentoValue: duplicateData.descuento_value || 0,
+          iva: duplicateData.iva || 0,
+          total: duplicateData.total || 0
+        });
+      } else {
+        // Solo reiniciar datos si no hay productos agregados (primera vez que se abre)
+        if (productos.length === 0) {
+          // Calcular fecha de vencimiento (15 días después)
+          const fechaVencimiento = new Date();
+          fechaVencimiento.setDate(fechaVencimiento.getDate() + 15);
+          setFormData(prev => ({
+            ...prev,
+            fecha_vencimiento: fechaVencimiento.toISOString().split('T')[0]
+          }));
+        }
       }
       
       loadOptions();
@@ -122,8 +188,10 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
         ciudad_entrega: '',
         tipo_inmueble: ''
       });
+      setClientSearch('');
+      setReferidoSearch('');
     }
-  }, [isOpen]);
+  }, [isOpen, duplicateData]);
 
   // Cerrar dropdowns al hacer click fuera
   useEffect(() => {
@@ -392,7 +460,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-900">
-            Crear Nueva Cotización
+            {duplicateData ? `Duplicar Cotización #${duplicateData.id}` : 'Crear Nueva Cotización'}
           </h2>
           <button
             onClick={onClose}
@@ -754,6 +822,8 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
               espacios={espacios} 
               onProductosChange={handleProductosChange}
               onFinancialDataChange={handleFinancialDataChange}
+              initialProducts={productos}
+              initialFinancialData={financialData}
             />
           </div>
 
@@ -784,8 +854,8 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess }) => {
               </>
             ) : (
               <>
-                <FiFileText className="h-4 w-4" />
-                <span>Crear Cotización</span>
+                {duplicateData ? <FiCopy className="h-4 w-4" /> : <FiFileText className="h-4 w-4" />}
+                <span>{duplicateData ? 'Duplicar Cotización' : 'Crear Cotización'}</span>
               </>
             )}
           </button>

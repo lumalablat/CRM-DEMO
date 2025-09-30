@@ -43,4 +43,13 @@ router.put('/:id', quotesStoreController.updateQuote);
 // Anular cotización (solo admins)
 router.put('/:id/anular', authorize('admin'), quotesStoreController.anularQuote);
 
+// Revertir anulación de cotización (solo admins)
+router.put('/:id/revertir-anulacion', authorize('admin'), quotesStoreController.revertirAnulacion);
+
+// Convertir cotización a pedido (solo admins)
+router.post('/:id/convert-to-order', authorize('admin'), async (req, res) => {
+  const ordersStoreController = await import('../controllers/ordersStore.controller.js');
+  ordersStoreController.convertQuoteToOrder(req, res);
+});
+
 export default router;
