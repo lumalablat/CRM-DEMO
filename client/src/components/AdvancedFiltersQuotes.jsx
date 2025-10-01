@@ -228,7 +228,6 @@ export default function AdvancedFiltersQuotes({
   const handleClearFilters = () => {
     const clearedFilters = {
       tipoInmueble: '',
-      idCotizacion: '',
       fechaVencimiento: '',
       asesor: [],
       unidadNegocio: '',
@@ -254,7 +253,6 @@ export default function AdvancedFiltersQuotes({
   const getActiveFiltersCount = () => {
     let count = 0;
     if (localFilters.tipoInmueble && localFilters.tipoInmueble.trim()) count++;
-    if (localFilters.idCotizacion && localFilters.idCotizacion.trim()) count++;
     if (localFilters.fechaVencimiento && localFilters.fechaVencimiento.trim()) count++;
     if (localFilters.asesor && Array.isArray(localFilters.asesor) && localFilters.asesor.length > 0) count++;
     if (localFilters.unidadNegocio && localFilters.unidadNegocio.trim()) count++;
@@ -288,35 +286,36 @@ export default function AdvancedFiltersQuotes({
         const startOfWeek = new Date(today);
         startOfWeek.setDate(today.getDate() + mondayOffset);
         
-        // Domingo de la semana actual o fecha actual si estamos en medio de la semana
+        // Domingo de la semana actual
         const endOfWeek = new Date(startOfWeek);
         endOfWeek.setDate(startOfWeek.getDate() + 6);
-        const actualEndOfWeek = endOfWeek > today ? today : endOfWeek;
         
         dateFrom = startOfWeek.toISOString().split('T')[0];
-        dateTo = actualEndOfWeek.toISOString().split('T')[0];
+        dateTo = endOfWeek.toISOString().split('T')[0];
         break;
       case 'thisMonth':
         // Primer día del mes actual
         const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-        // Último día del mes actual o fecha actual si estamos en medio del mes
+        // Último día del mes actual
         const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-        const actualEndOfMonth = endOfMonth > today ? today : endOfMonth;
         
         dateFrom = startOfMonth.toISOString().split('T')[0];
-        dateTo = actualEndOfMonth.toISOString().split('T')[0];
+        dateTo = endOfMonth.toISOString().split('T')[0];
         break;
       case 'last3Months':
         // Primer día del mes hace 3 meses
         const threeMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 3, 1);
+        // Último día del mes actual
+        const endOfCurrentMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        
         dateFrom = threeMonthsAgo.toISOString().split('T')[0];
-        dateTo = today.toISOString().split('T')[0];
+        dateTo = endOfCurrentMonth.toISOString().split('T')[0];
         break;
       default:
         return;
     }
 
-    // Actualizar ambos campos simultáneamente
+    // Actualizar rango de fechas de vencimiento
     const updatedFilters = {
       ...localFilters,
       dateFrom,
@@ -397,22 +396,6 @@ export default function AdvancedFiltersQuotes({
             </select>
           </div>
 
-          {/* ID Cotización */}
-          <div>
-            <label className="label">
-              <span className="label-text flex items-center">
-                <FiDollarSign className="h-4 w-4 mr-2 text-gray-500" />
-                ID Cotización
-              </span>
-            </label>
-            <input
-              type="number"
-              value={localFilters.idCotizacion || ''}
-              onChange={(e) => handleFilterChange('idCotizacion', e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 min-h-[48px]"
-              placeholder="Número de cotización"
-            />
-          </div>
 
           {/* Asesor */}
           <div className="asesores-dropdown-container">
@@ -543,7 +526,7 @@ export default function AdvancedFiltersQuotes({
               <option value="">Todas las UEN</option>
               {filterOptions.unidadesNegocio.map((uen) => (
                 <option key={uen} value={uen}>
-                  {uen}
+                  {uen === 'F' ? 'Fokuss' : uen === 'L' ? 'Lumen' : uen}
                 </option>
               ))}
             </select>
@@ -820,7 +803,7 @@ export default function AdvancedFiltersQuotes({
 
         {/* Presets de fecha */}
         <div className="mt-4">
-          <p className="text-sm text-gray-600 mb-2">Presets rápidos fecha creación:</p>
+          <p className="text-sm text-gray-600 mb-2">Presets rápidos fecha vencimiento:</p>
           <div className="flex flex-wrap gap-2">
             {datePresets.map((preset) => (
               <button

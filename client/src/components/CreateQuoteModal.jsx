@@ -598,8 +598,8 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) 
                     required
                   >
                     <option value="">Seleccionar...</option>
-                    <option value="Fokuss">Fokuss</option>
-                    <option value="Lumen">Lumen</option>
+                    <option value="F">Fokuss</option>
+                    <option value="L">Lumen</option>
                   </select>
                 </div>
               </div>

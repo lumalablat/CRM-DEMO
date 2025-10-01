@@ -114,19 +114,19 @@ export async function getQuotes(req, res) {
       }
     }
     
-    // Filtros de fecha de creación
+    // Filtros de fecha de vencimiento (usando dateFrom y dateTo)
     if (dateFrom && dateFrom.trim()) {
-      console.log('🔍 Debug - Processing dateFrom filter:', dateFrom);
-      whereConditions.push('DATE(quotes.created_at) >= ?');
+      console.log('🔍 Debug - Processing dateFrom filter for fecha_vencimiento:', dateFrom);
+      whereConditions.push('DATE(quotes.fecha_vencimiento) >= ?');
       queryParams.push(dateFrom.trim());
-      console.log('🔍 Debug - dateFrom WHERE condition:', 'DATE(quotes.created_at) >= ?');
+      console.log('🔍 Debug - dateFrom WHERE condition:', 'DATE(quotes.fecha_vencimiento) >= ?');
     }
     
     if (dateTo && dateTo.trim()) {
-      console.log('🔍 Debug - Processing dateTo filter:', dateTo);
-      whereConditions.push('DATE(quotes.created_at) <= ?');
+      console.log('🔍 Debug - Processing dateTo filter for fecha_vencimiento:', dateTo);
+      whereConditions.push('DATE(quotes.fecha_vencimiento) <= ?');
       queryParams.push(dateTo.trim());
-      console.log('🔍 Debug - dateTo WHERE condition:', 'DATE(quotes.created_at) <= ?');
+      console.log('🔍 Debug - dateTo WHERE condition:', 'DATE(quotes.fecha_vencimiento) <= ?');
     }
     
     console.log('🔍 Debug - Final whereConditions:', whereConditions);
@@ -322,19 +322,19 @@ export async function getStats(req, res) {
       }
     }
     
-    // Filtros de fecha de creación
+    // Filtros de fecha de vencimiento (usando dateFrom y dateTo)
     if (dateFrom && dateFrom.trim()) {
-      console.log('🔍 Debug Stats - Processing dateFrom filter:', dateFrom);
-      whereConditions.push('DATE(quotes.created_at) >= ?');
+      console.log('🔍 Debug Stats - Processing dateFrom filter for fecha_vencimiento:', dateFrom);
+      whereConditions.push('DATE(quotes.fecha_vencimiento) >= ?');
       queryParams.push(dateFrom.trim());
-      console.log('🔍 Debug Stats - dateFrom WHERE condition:', 'DATE(quotes.created_at) >= ?');
+      console.log('🔍 Debug Stats - dateFrom WHERE condition:', 'DATE(quotes.fecha_vencimiento) >= ?');
     }
     
     if (dateTo && dateTo.trim()) {
-      console.log('🔍 Debug Stats - Processing dateTo filter:', dateTo);
-      whereConditions.push('DATE(quotes.created_at) <= ?');
+      console.log('🔍 Debug Stats - Processing dateTo filter for fecha_vencimiento:', dateTo);
+      whereConditions.push('DATE(quotes.fecha_vencimiento) <= ?');
       queryParams.push(dateTo.trim());
-      console.log('🔍 Debug Stats - dateTo WHERE condition:', 'DATE(quotes.created_at) <= ?');
+      console.log('🔍 Debug Stats - dateTo WHERE condition:', 'DATE(quotes.fecha_vencimiento) <= ?');
     }
     
     console.log('🔍 Debug Stats - Final whereConditions:', whereConditions);
@@ -1608,12 +1608,12 @@ export async function exportQuotes(req, res) {
     }
     
     if (dateFrom) {
-      whereConditions.push('DATE(quotes.created_at) >= ?');
+      whereConditions.push('DATE(quotes.fecha_vencimiento) >= ?');
       queryParams.push(dateFrom);
     }
     
     if (dateTo) {
-      whereConditions.push('DATE(quotes.created_at) <= ?');
+      whereConditions.push('DATE(quotes.fecha_vencimiento) <= ?');
       queryParams.push(dateTo);
     }
     
@@ -1623,7 +1623,7 @@ export async function exportQuotes(req, res) {
     const countSql = `
       SELECT COUNT(*) as total 
       FROM quotes 
-      LEFT JOIN clients ON quotes.cliente_id = clients.id 
+      LEFT JOIN clients ON quotes.client_id = clients.id 
       LEFT JOIN users ON quotes.created_by = users.id 
       LEFT JOIN cost_center ON quotes.centro_costo = cost_center.id 
       LEFT JOIN quote_status ON quotes.estado = quote_status.id 
@@ -1651,15 +1651,15 @@ export async function exportQuotes(req, res) {
         cost_center.nombre as 'Centro de Costo',
         types_property.tipo_inmueble as 'Tipo de Inmueble',
         quote_status.estado as 'Estado',
-        quotes.valor_total as 'Valor Total',
-        quotes.descuento as 'Descuento',
+        quotes.total as 'Valor Total',
+        quotes.descuento_value as 'Descuento',
         quotes.iva as 'IVA',
-        quotes.valor_final as 'Valor Final',
+        quotes.total as 'Valor Final',
         DATE_FORMAT(quotes.fecha_vencimiento, '%d/%m/%Y') as 'Fecha Vencimiento',
         DATE_FORMAT(quotes.created_at, '%d/%m/%Y %H:%i') as 'Fecha Creación',
         DATE_FORMAT(quotes.updated_at, '%d/%m/%Y %H:%i') as 'Última Actualización'
       FROM quotes 
-      LEFT JOIN clients ON quotes.cliente_id = clients.id 
+      LEFT JOIN clients ON quotes.client_id = clients.id 
       LEFT JOIN users ON quotes.created_by = users.id 
       LEFT JOIN cost_center ON quotes.centro_costo = cost_center.id 
       LEFT JOIN quote_status ON quotes.estado = quote_status.id 
