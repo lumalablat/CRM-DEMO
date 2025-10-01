@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { ordersStoreService } from '../services/ordersStoreService';
 import { toast } from 'react-hot-toast';
+import AdvancedFiltersOrders from '../components/AdvancedFiltersOrders';
+import EditOrderModal from '../components/EditOrderModal';
+import OrderReceiptsModal from '../components/OrderReceiptsModal';
 import { 
   FiPackage,
   FiSearch,
@@ -10,8 +13,37 @@ import {
   FiCheckCircle,
   FiTruck,
   FiXCircle,
-  FiEye
+  FiEye,
+  FiDownload,
+  FiMail,
+  FiSend,
+  FiEdit3
 } from 'react-icons/fi';
+
+// Componente para números animados
+const AnimatedNumber = ({ value, isSearchActive }) => {
+  return (
+    <p className={`text-2xl font-bold transition-all duration-300 ${
+      isSearchActive ? 'text-green-600 scale-105' : 'text-gray-900'
+    }`}>
+      {value}
+    </p>
+  );
+};
+
+// Componente para mostrar número y valor monetario
+const StatCard = ({ number, value, isSearchActive, formatCurrency }) => {
+  return (
+    <div>
+      <AnimatedNumber value={number} isSearchActive={isSearchActive} />
+      <p className={`text-sm font-medium transition-all duration-300 ${
+        isSearchActive ? 'text-green-500' : 'text-gray-600'
+      }`}>
+        {formatCurrency(value)}
+      </p>
+    </div>
+  );
+};
 
 export default function PedidosTienda() {
   const { user } = useAuth();
@@ -19,13 +51,23 @@ export default function PedidosTienda() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [isSearching, setIsSearching] = useState(false);
+  const [hasActiveSearch, setHasActiveSearch] = useState(false);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingOrderId, setEditingOrderId] = useState(null);
+  const [showReceiptsModal, setShowReceiptsModal] = useState(false);
+  const [receiptsOrderId, setReceiptsOrderId] = useState(null);
+  const [receiptsOrderTotal, setReceiptsOrderTotal] = useState(0);
+  const [receiptsOrderConsecutivo, setReceiptsOrderConsecutivo] = useState('');
   const [stats, setStats] = useState({
     total: 0,
+    totalValor: 0,
     pendientes: 0,
+    pendientesValor: 0,
     enProceso: 0,
-    enviados: 0,
-    entregados: 0,
-    totalValor: 0
+    enProcesoValor: 0,
+    facturados: 0,
+    facturadosValor: 0
   });
   const [pagination, setPagination] = useState({
     currentPage: 1,
@@ -33,10 +75,28 @@ export default function PedidosTienda() {
     totalItems: 0,
     itemsPerPage: 10
   });
+  
+  // Estados de filtros
   const [filters, setFilters] = useState({
-    estado: [],
+    cliente: [],
+    asesor: [],
+    unidadNegocio: '',
+    centroCosto: [],
+    enviadoSAG: '',
+    estadoSAG: [],
+    dateFrom: '',
+    dateTo: '',
     page: 1,
     limit: 10
+  });
+
+  // Opciones para filtros
+  const [filterOptions, setFilterOptions] = useState({
+    clientes: [],
+    asesores: [],
+    centrosCosto: [],
+    unidadesNegocio: [],
+    estadosSAG: []
   });
 
   useEffect(() => {
@@ -45,15 +105,17 @@ export default function PedidosTienda() {
       return;
     }
     
-    loadPedidos();
-    loadStats();
+    loadPedidos(searchTerm);
+    loadFilterOptions();
+    loadStats(searchTerm, filters);
+    setHasActiveSearch(searchTerm.trim() !== '' || getActiveFiltersCount() > 0);
   }, [user, filters]);
 
-  const loadPedidos = async (search = '') => {
+  const loadPedidos = async (search = '', currentFilters = filters) => {
     try {
       setLoading(true);
       const params = {
-        ...filters,
+        ...currentFilters,
         search: search.trim()
       };
       const response = await ordersStoreService.getOrders(params);
@@ -75,16 +137,37 @@ export default function PedidosTienda() {
     }
   };
 
-  const loadStats = async () => {
+  const loadFilterOptions = async () => {
     try {
-      const response = await ordersStoreService.getStats();
+      const response = await ordersStoreService.getFilterOptions();
+      setFilterOptions({
+        clientes: response.data.clientes || [],
+        asesores: response.data.asesores || [],
+        centrosCosto: response.data.centrosCosto || [],
+        unidadesNegocio: response.data.unidadesNegocio || [],
+        estadosSAG: response.data.estadosSAG || []
+      });
+    } catch (error) {
+      console.error('Error cargando opciones de filtros:', error);
+    }
+  };
+
+  const loadStats = async (search = '', currentFilters = filters) => {
+    try {
+      const params = {
+        search: search.trim(),
+        ...currentFilters
+      };
+      const response = await ordersStoreService.getStats(params);
       setStats(response.data || { 
-        total: 0, 
-        pendientes: 0, 
-        enProceso: 0, 
-        enviados: 0,
-        entregados: 0,
-        totalValor: 0
+        total: 0,
+        totalValor: 0,
+        pendientes: 0,
+        pendientesValor: 0,
+        enProceso: 0,
+        enProcesoValor: 0,
+        facturados: 0,
+        facturadosValor: 0
       });
     } catch (error) {
       console.error('Error cargando estadísticas:', error);
@@ -94,11 +177,12 @@ export default function PedidosTienda() {
   const handleSearch = async (e) => {
     e.preventDefault();
     setIsSearching(true);
+    setHasActiveSearch(searchTerm.trim() !== '' || getActiveFiltersCount() > 0);
     
     try {
       await Promise.all([
-        loadPedidos(searchTerm),
-        loadStats()
+        loadPedidos(searchTerm, filters),
+        loadStats(searchTerm, filters)
       ]);
     } catch (error) {
       console.error('Error en búsqueda:', error);
@@ -110,11 +194,12 @@ export default function PedidosTienda() {
   const handleClearSearch = async () => {
     setSearchTerm('');
     setIsSearching(true);
+    setHasActiveSearch(getActiveFiltersCount() > 0);
     
     try {
       await Promise.all([
-        loadPedidos(''),
-        loadStats()
+        loadPedidos('', filters),
+        loadStats('', filters)
       ]);
     } catch (error) {
       console.error('Error limpiando búsqueda:', error);
@@ -123,10 +208,77 @@ export default function PedidosTienda() {
     }
   };
 
+  // Funciones para filtros avanzados
+  const handleAdvancedFiltersChange = async (newFilters) => {
+    setFilters(newFilters);
+    setIsSearching(true);
+    
+    // Verificar si hay filtros activos
+    const hasActiveFilters = Object.values(newFilters).filter(value => {
+      if (Array.isArray(value)) return value.length > 0;
+      return value && value.toString().trim();
+    }).length > 0;
+    
+    setHasActiveSearch(searchTerm.trim() !== '' || hasActiveFilters);
+    
+    try {
+      await Promise.all([
+        loadPedidos(searchTerm, newFilters),
+        loadStats(searchTerm, newFilters)
+      ]);
+    } catch (error) {
+      console.error('Error aplicando filtros:', error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleClearAdvancedFilters = async () => {
+    const clearedFilters = {
+      cliente: [],
+      asesor: [],
+      unidadNegocio: '',
+      centroCosto: [],
+      enviadoSAG: '',
+      estadoSAG: [],
+      dateFrom: '',
+      dateTo: '',
+      page: 1,
+      limit: 10
+    };
+    setFilters(clearedFilters);
+    setHasActiveSearch(searchTerm.trim() !== '');
+    setIsSearching(true);
+    
+    try {
+      await Promise.all([
+        loadPedidos(searchTerm, clearedFilters),
+        loadStats(searchTerm, clearedFilters)
+      ]);
+    } catch (error) {
+      console.error('Error limpiando filtros:', error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const getActiveFiltersCount = () => {
+    let count = 0;
+    if (filters.cliente && Array.isArray(filters.cliente) && filters.cliente.length > 0) count++;
+    if (filters.asesor && Array.isArray(filters.asesor) && filters.asesor.length > 0) count++;
+    if (filters.unidadNegocio && filters.unidadNegocio.trim()) count++;
+    if (filters.centroCosto && Array.isArray(filters.centroCosto) && filters.centroCosto.length > 0) count++;
+    if (filters.enviadoSAG && filters.enviadoSAG.toString().trim()) count++;
+    if (filters.estadoSAG && Array.isArray(filters.estadoSAG) && filters.estadoSAG.length > 0) count++;
+    if (filters.dateFrom && filters.dateFrom.trim()) count++;
+    if (filters.dateTo && filters.dateTo.trim()) count++;
+    return count;
+  };
+
   const handlePageChange = (newPage) => {
     const newFilters = { ...filters, page: newPage };
     setFilters(newFilters);
-    loadPedidos(searchTerm);
+    loadPedidos(searchTerm, newFilters);
   };
 
   const handlePreviousPage = () => {
@@ -183,27 +335,38 @@ export default function PedidosTienda() {
         return 'bg-green-100 text-green-800'; // Entregado
       case 5:
         return 'bg-red-100 text-red-800'; // Cancelado
+      case 6:
+        return 'bg-gray-100 text-gray-800'; // Estado 6
       default:
         return 'bg-gray-100 text-gray-800';
     }
   };
 
-  const getEstadoNombre = (estado) => {
-    // Estados numéricos de la tabla orders
-    switch (parseInt(estado)) {
-      case 1:
-        return 'Pendiente';
-      case 2:
-        return 'En Proceso';
-      case 3:
-        return 'Enviado';
-      case 4:
-        return 'Entregado';
-      case 5:
-        return 'Cancelado';
-      default:
-        return `Estado ${estado}`;
-    }
+  const handleEdit = (pedido) => {
+    setEditingOrderId(pedido.id);
+    setShowEditModal(true);
+  };
+
+  const handleViewReceipts = (pedido) => {
+    setReceiptsOrderId(pedido.id);
+    setReceiptsOrderTotal(pedido.total || 0);
+    setReceiptsOrderConsecutivo(pedido.consecutivo);
+    setShowReceiptsModal(true);
+  };
+
+  const handleDownloadPDF = async (pedido) => {
+    toast.info('Función de descarga PDF en desarrollo');
+    // TODO: Implementar descarga de PDF
+  };
+
+  const handleSendEmail = async (pedido) => {
+    toast.info('Función de envío de email en desarrollo');
+    // TODO: Implementar envío de email
+  };
+
+  const handleSendToSAG = async (pedido) => {
+    toast.info('Función de envío a SAG en desarrollo');
+    // TODO: Implementar envío a SAG
   };
 
   if (!user || !user.roles || !user.roles.includes('admin')) {
@@ -230,7 +393,7 @@ export default function PedidosTienda() {
       </div>
 
       {/* Estadísticas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <div className="card-modern">
           <div className="card-body-modern">
             <div className="flex items-center">
@@ -240,9 +403,20 @@ export default function PedidosTienda() {
                 </div>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Total Pedidos</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
-                <p className="text-sm text-gray-600">{formatCurrency(stats.totalValor)}</p>
+                <p className="text-sm font-medium text-gray-600">
+                  Total Pedidos
+                  {hasActiveSearch && (
+                    <span className="ml-1 text-xs text-green-600 font-normal">
+                      (filtrado)
+                    </span>
+                  )}
+                </p>
+                <StatCard 
+                  number={stats.total} 
+                  value={stats.totalValor} 
+                  isSearchActive={hasActiveSearch}
+                  formatCurrency={formatCurrency}
+                />
               </div>
             </div>
           </div>
@@ -257,8 +431,20 @@ export default function PedidosTienda() {
                 </div>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Pendientes</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.pendientes}</p>
+                <p className="text-sm font-medium text-gray-600">
+                  Pendientes por enviar
+                  {hasActiveSearch && (
+                    <span className="ml-1 text-xs text-green-600 font-normal">
+                      (filtrado)
+                    </span>
+                  )}
+                </p>
+                <StatCard 
+                  number={stats.pendientes} 
+                  value={stats.pendientesValor} 
+                  isSearchActive={hasActiveSearch}
+                  formatCurrency={formatCurrency}
+                />
               </div>
             </div>
           </div>
@@ -273,24 +459,20 @@ export default function PedidosTienda() {
                 </div>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">En Proceso</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.enProceso}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="card-modern">
-          <div className="card-body-modern">
-            <div className="flex items-center">
-              <div className="flex-shrink-0">
-                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                  <FiTruck className="h-6 w-6 text-purple-600" />
-                </div>
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Enviados</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.enviados}</p>
+                <p className="text-sm font-medium text-gray-600">
+                  En Proceso
+                  {hasActiveSearch && (
+                    <span className="ml-1 text-xs text-green-600 font-normal">
+                      (filtrado)
+                    </span>
+                  )}
+                </p>
+                <StatCard 
+                  number={stats.enProceso} 
+                  value={stats.enProcesoValor} 
+                  isSearchActive={hasActiveSearch}
+                  formatCurrency={formatCurrency}
+                />
               </div>
             </div>
           </div>
@@ -305,13 +487,36 @@ export default function PedidosTienda() {
                 </div>
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Entregados</p>
-                <p className="text-2xl font-bold text-gray-900">{stats.entregados}</p>
+                <p className="text-sm font-medium text-gray-600">
+                  Facturados
+                  {hasActiveSearch && (
+                    <span className="ml-1 text-xs text-green-600 font-normal">
+                      (filtrado)
+                    </span>
+                  )}
+                </p>
+                <StatCard 
+                  number={stats.facturados} 
+                  value={stats.facturadosValor} 
+                  isSearchActive={hasActiveSearch}
+                  formatCurrency={formatCurrency}
+                />
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Advanced Filters */}
+      <AdvancedFiltersOrders
+        filters={filters}
+        onFiltersChange={handleAdvancedFiltersChange}
+        isVisible={showAdvancedFilters}
+        onToggle={() => setShowAdvancedFilters(!showAdvancedFilters)}
+        onClear={handleClearAdvancedFilters}
+        activeFiltersCount={getActiveFiltersCount()}
+        filterOptions={filterOptions}
+      />
 
       {/* Buscador */}
       <div className="bg-white shadow rounded-lg p-6 mb-8">
@@ -322,7 +527,7 @@ export default function PedidosTienda() {
               <FiSearch className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
               <input
                 type="text"
-                placeholder="Buscar por ID, cliente..."
+                placeholder="Buscar por No. Pedido, cliente, asesor, unidad de negocio, centro de costo, estado..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-12 pr-12 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
@@ -349,6 +554,28 @@ export default function PedidosTienda() {
             </button>
           </div>
         </form>
+        
+        {/* Indicador de resultados de búsqueda */}
+        {(searchTerm || getActiveFiltersCount() > 0) && (
+          <div className="mt-3 text-sm text-gray-600">
+            {isSearching ? (
+              <span className="flex items-center">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#CCFF26] mr-2"></div>
+                Buscando...
+              </span>
+            ) : (
+              <span>
+                {pagination.totalItems} resultado{pagination.totalItems !== 1 ? 's' : ''} encontrado{pagination.totalItems !== 1 ? 's' : ''}
+                {searchTerm && ` para "${searchTerm}"`}
+                {getActiveFiltersCount() > 0 && (
+                  <span className="ml-2 text-xs text-blue-600">
+                    📋 {getActiveFiltersCount()} filtro{getActiveFiltersCount() !== 1 ? 's' : ''} aplicado{getActiveFiltersCount() !== 1 ? 's' : ''}
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Tabla de Pedidos */}
@@ -363,7 +590,9 @@ export default function PedidosTienda() {
             <FiPackage className="mx-auto h-12 w-12 text-gray-400" />
             <h3 className="mt-2 text-sm font-medium text-gray-900">No hay pedidos</h3>
             <p className="mt-1 text-sm text-gray-500">
-              {searchTerm ? `No se encontraron pedidos para "${searchTerm}"` : 'No se encontraron pedidos.'}
+              {searchTerm ? `No se encontraron pedidos para "${searchTerm}"` : 
+               getActiveFiltersCount() > 0 ? 'No se encontraron pedidos con los filtros aplicados.' : 
+               'No se encontraron pedidos.'}
             </p>
           </div>
         ) : (
@@ -374,8 +603,8 @@ export default function PedidosTienda() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     No. Pedido
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    No. Cotización
+                  <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-32">
+                    Acciones
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Cliente
@@ -390,13 +619,22 @@ export default function PedidosTienda() {
                     Fecha Entrega
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Creado Por
+                    UEN
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Centro Costo
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Asesor (Creado por)
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Enviado a SAG
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Estado
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    No. Pedido
+                    Estado SAG
                   </th>
                 </tr>
               </thead>
@@ -404,10 +642,51 @@ export default function PedidosTienda() {
                 {pedidos.map((pedido, index) => (
                   <tr key={`${pedido.id}-${index}`} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      #{pedido.id}
+                      {pedido.consecutivo || '-'}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      #{pedido.quote_id}
+                    <td className="px-2 py-4 whitespace-nowrap text-center text-sm font-medium w-32">
+                      <div className="flex justify-center space-x-1">
+                        <button
+                          onClick={() => handleEdit(pedido)}
+                          className="p-2 text-green-700 hover:bg-green-100 rounded-md transition-all duration-200 group relative"
+                          title="Editar pedido"
+                        >
+                          <FiEdit3 className="h-4 w-4" />
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                            Editar
+                          </div>
+                        </button>
+                        <button
+                          onClick={() => handleDownloadPDF(pedido)}
+                          className="p-2 text-blue-700 hover:bg-blue-100 rounded-md transition-all duration-200 group relative"
+                          title="Descargar PDF"
+                        >
+                          <FiDownload className="h-4 w-4" />
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                            Descargar PDF
+                          </div>
+                        </button>
+                        <button
+                          onClick={() => handleSendEmail(pedido)}
+                          className="p-2 text-orange-700 hover:bg-orange-100 rounded-md transition-all duration-200 group relative"
+                          title="Enviar Email"
+                        >
+                          <FiMail className="h-4 w-4" />
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                            Enviar Email
+                          </div>
+                        </button>
+                        <button
+                          onClick={() => handleSendToSAG(pedido)}
+                          className="p-2 text-purple-700 hover:bg-purple-100 rounded-md transition-all duration-200 group relative"
+                          title="Enviar a SAG"
+                        >
+                          <FiSend className="h-4 w-4" />
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                            Enviar a SAG
+                          </div>
+                        </button>
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {pedido.cliente}
@@ -422,15 +701,28 @@ export default function PedidosTienda() {
                       {formatDate(pedido.fecha_entrega)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {pedido.unidad_negocio || 'N/A'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {pedido.centro_costo || 'N/A'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {pedido.creado_por}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                        pedido.sended_to_sag === 1 ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                      }`}>
+                        {pedido.sended_to_sag === 1 ? 'Sí' : 'No'}
+                      </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getEstadoColor(pedido.estado)}`}>
-                        {getEstadoNombre(pedido.estado)}
+                        {pedido.estado_nombre}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {pedido.pedido || '-'}
+                      {pedido.estado_sag || 'N/A'}
                     </td>
                   </tr>
                 ))}
@@ -516,6 +808,47 @@ export default function PedidosTienda() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal de Edición */}
+      {showEditModal && editingOrderId && (
+        <EditOrderModal 
+          isOpen={showEditModal}
+          onClose={() => {
+            setShowEditModal(false);
+            setEditingOrderId(null);
+          }}
+          onSuccess={() => {
+            setShowEditModal(false);
+            setEditingOrderId(null);
+            loadPedidos(searchTerm, filters);
+            loadStats(searchTerm, filters);
+          }}
+          orderId={editingOrderId}
+          onViewReceipts={() => {
+            const currentOrder = pedidos.find(p => p.id === editingOrderId);
+            if (currentOrder) {
+              setShowEditModal(false);
+              handleViewReceipts(currentOrder);
+            }
+          }}
+        />
+      )}
+
+      {/* Modal de Recibos de Caja */}
+      {showReceiptsModal && receiptsOrderId && (
+        <OrderReceiptsModal
+          isOpen={showReceiptsModal}
+          onClose={() => {
+            setShowReceiptsModal(false);
+            setReceiptsOrderId(null);
+            setReceiptsOrderTotal(0);
+            setReceiptsOrderConsecutivo('');
+          }}
+          orderId={receiptsOrderId}
+          orderTotal={receiptsOrderTotal}
+          orderConsecutivo={receiptsOrderConsecutivo}
+        />
       )}
     </div>
   );

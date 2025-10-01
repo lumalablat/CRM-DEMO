@@ -19,10 +19,12 @@ import installationsRoutes from './installations.routes.js';
 import sagIntegrationRoutes from './sagIntegration.routes.js';
 import sagQueryRoutes from './sagQuery.routes.js';
 import cleanupRoutes from './cleanup.routes.js';
+import dashboardRoutes from './dashboard.routes.js';
 
 const router = express.Router();
 
 router.use('/auth', authRoutes);
+router.use('/dashboard', dashboardRoutes);
 router.use('/users', usersRoutes);
 router.use('/jobs', jobsRoutes);
 router.use('/roles', rolesRoutes);

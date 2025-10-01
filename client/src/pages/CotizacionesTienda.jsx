@@ -179,7 +179,7 @@ export default function CotizacionesTienda() {
         search: search.trim(),
         ...currentFilters
       };
-      const response = await quotesStoreService.getStats(search, params);
+      const response = await quotesStoreService.getStats(params);
       setStats(response.data || { 
         total: 0, 
         convertidas: 0, 

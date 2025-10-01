@@ -5,10 +5,12 @@ import Layout from './components/Layout';
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import Dashboard from './pages/Dashboard';
 import Clientes from './pages/Clientes';
 import SagLogs from './pages/SagLogs';
 import CotizacionesTienda from './pages/CotizacionesTienda';
 import PedidosTienda from './pages/PedidosTienda';
+import RecibosCajaTienda from './pages/RecibosCajaTienda';
 import Breadcrumb from './components/Breadcrumb';
 
 function ProtectedRoute({ children }) {
@@ -61,7 +63,7 @@ function AppRoutes() {
             <Layout />
           </ProtectedRoute>
         }>
-          <Route index element={<Navigate to="/clientes" replace />} />
+          <Route index element={<Dashboard />} />
           <Route path="clientes" element={<Clientes />} />
           <Route path="logs" element={<SagLogs />} />
           <Route path="usuarios" element={<GenericPage title="Gestión de Usuarios" description="Administra los usuarios del sistema" />} />
@@ -70,7 +72,7 @@ function AppRoutes() {
           <Route path="productos" element={<GenericPage title="Gestión de Productos" description="Administra el catálogo de productos" />} />
           <Route path="cotizaciones-tienda" element={<CotizacionesTienda />} />
           <Route path="pedidos-tienda" element={<PedidosTienda />} />
-          <Route path="recibos-caja-tienda" element={<GenericPage title="Recibos Caja Tienda" description="Gestiona los recibos de caja de la tienda" />} />
+          <Route path="recibos-caja-tienda" element={<RecibosCajaTienda />} />
           <Route path="proyectos" element={<GenericPage title="Gestión de Proyectos" description="Administra los proyectos del sistema" />} />
           <Route path="especificaciones" element={<GenericPage title="Especificaciones" description="Gestiona las especificaciones técnicas" />} />
           <Route path="cotizaciones-proyecto" element={<GenericPage title="Cotizaciones Proyecto" description="Gestiona las cotizaciones de proyectos" />} />

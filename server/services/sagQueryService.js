@@ -1,9 +1,9 @@
 import { query } from '../config/db.js';
 
-// Configuración SAG para consultas
+// Configuración SAG para consultas - PRODUCCIÓN
 const SAG_CONFIG = {
   url: 'http://wssagpya.azurewebsites.net/ServiceSagWeb.svc/soap',
-  token: '43db56dd-dbdf-45f3-91c3-3eafc60ed3c7'
+  token: '43db56dd-dbdf-45f3-91c3-3eafc60ed2b6' // Producción: GRUPOFOKUSS-INVENTARIO-FL
 };
 
 export class SagQueryService {

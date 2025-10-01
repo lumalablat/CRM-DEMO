@@ -1,0 +1,54 @@
+import api from './api';
+
+export const cashReceiptsStoreService = {
+  async getReceipts(params = {}) {
+    try {
+      const response = await api.get('/receipts-store', { params });
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo recibos:', error);
+      throw error;
+    }
+  },
+
+  async createReceipt(receiptData) {
+    try {
+      const response = await api.post('/receipts-store', receiptData);
+      return response.data;
+    } catch (error) {
+      console.error('Error creando recibo:', error);
+      throw error;
+    }
+  },
+
+  async getStats(params = {}) {
+    try {
+      const response = await api.get('/receipts-store/stats', { params });
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo estadísticas de recibos:', error);
+      throw error;
+    }
+  },
+
+  async getFilterOptions() {
+    try {
+      const response = await api.get('/receipts-store/filter-options');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo opciones de filtros:', error);
+      throw error;
+    }
+  },
+
+  async getReceipt(id) {
+    try {
+      const response = await api.get(`/receipts-store/${id}`);
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo recibo:', error);
+      throw error;
+    }
+  }
+};
+

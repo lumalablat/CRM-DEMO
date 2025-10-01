@@ -1,10 +1,15 @@
 import express from 'express';
 import { authenticate } from '../middleware/auth.js';
+import * as cashReceiptsStoreController from '../controllers/cashReceiptsStore.controller.js';
 
 const router = express.Router();
 router.use(authenticate);
 
-// TODO: Add controller functions
-router.get('/', (req, res) => res.json({ message: 'receiptsStore endpoint' }));
+// Rutas para recibos de caja tienda
+router.get('/', cashReceiptsStoreController.getReceipts);
+router.post('/', cashReceiptsStoreController.createReceipt);
+router.get('/stats', cashReceiptsStoreController.getStats);
+router.get('/filter-options', cashReceiptsStoreController.getFilterOptions);
+router.get('/:id', cashReceiptsStoreController.getReceipt);
 
 export default router;

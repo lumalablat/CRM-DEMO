@@ -10,3 +10,5 @@ CREATE INDEX idx_clients_enviado_sag ON clients(enviado_sag);
 -- Actualizar comentario de la tabla si es necesario
 ALTER TABLE clients COMMENT = 'Tabla de clientes con integración SAG';
 
+
+

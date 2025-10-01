@@ -11,11 +11,17 @@ router.get('/', ordersStoreController.getOrders);
 // Obtener estadísticas de pedidos
 router.get('/stats', ordersStoreController.getStats);
 
+// Obtener opciones para filtros
+router.get('/filter-options', ordersStoreController.getFilterOptions);
+
 // Obtener un pedido específico
 router.get('/:id', ordersStoreController.getOrder);
 
 // Obtener productos de un pedido
 router.get('/:id/products', ordersStoreController.getOrderProducts);
+
+// Actualizar un pedido completo
+router.put('/:id', authorize('admin'), ordersStoreController.updateOrder);
 
 // Actualizar estado del pedido
 router.put('/:id/status', authorize('admin'), ordersStoreController.updateOrderStatus);

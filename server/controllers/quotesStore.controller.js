@@ -15,7 +15,9 @@ export async function getQuotes(req, res) {
       asesor, 
       unidadNegocio, 
       centroCosto, 
-      estado 
+      estado,
+      dateFrom,
+      dateTo
     } = req.query;
     
     // Debug: Log the received parameters
@@ -33,7 +35,7 @@ export async function getQuotes(req, res) {
     let queryParams = [];
     
     // Búsqueda general
-    if (search && search.trim()) {
+    if (search && typeof search === 'string' && search.trim()) {
       whereConditions.push(`(
         quotes.id LIKE ? OR 
         clients.nombre LIKE ? OR 
@@ -113,17 +115,17 @@ export async function getQuotes(req, res) {
     }
     
     // Filtros de fecha de creación
-    if (req.query.dateFrom) {
-      console.log('🔍 Debug - Processing dateFrom filter:', req.query.dateFrom);
+    if (dateFrom && dateFrom.trim()) {
+      console.log('🔍 Debug - Processing dateFrom filter:', dateFrom);
       whereConditions.push('DATE(quotes.created_at) >= ?');
-      queryParams.push(req.query.dateFrom);
+      queryParams.push(dateFrom.trim());
       console.log('🔍 Debug - dateFrom WHERE condition:', 'DATE(quotes.created_at) >= ?');
     }
     
-    if (req.query.dateTo) {
-      console.log('🔍 Debug - Processing dateTo filter:', req.query.dateTo);
+    if (dateTo && dateTo.trim()) {
+      console.log('🔍 Debug - Processing dateTo filter:', dateTo);
       whereConditions.push('DATE(quotes.created_at) <= ?');
-      queryParams.push(req.query.dateTo);
+      queryParams.push(dateTo.trim());
       console.log('🔍 Debug - dateTo WHERE condition:', 'DATE(quotes.created_at) <= ?');
     }
     
@@ -230,7 +232,9 @@ export async function getStats(req, res) {
       asesor, 
       unidadNegocio, 
       centroCosto, 
-      estado 
+      estado,
+      dateFrom,
+      dateTo
     } = req.query;
     
     // Construir condiciones WHERE para estadísticas
@@ -238,7 +242,7 @@ export async function getStats(req, res) {
     let queryParams = [];
     
     // Aplicar la misma búsqueda que en getQuotes
-    if (search && search.trim()) {
+    if (search && typeof search === 'string' && search.trim()) {
       whereConditions.push(`(
         quotes.id LIKE ? OR 
         clients.nombre LIKE ? OR 
@@ -319,17 +323,17 @@ export async function getStats(req, res) {
     }
     
     // Filtros de fecha de creación
-    if (req.query.dateFrom) {
-      console.log('🔍 Debug Stats - Processing dateFrom filter:', req.query.dateFrom);
+    if (dateFrom && dateFrom.trim()) {
+      console.log('🔍 Debug Stats - Processing dateFrom filter:', dateFrom);
       whereConditions.push('DATE(quotes.created_at) >= ?');
-      queryParams.push(req.query.dateFrom);
+      queryParams.push(dateFrom.trim());
       console.log('🔍 Debug Stats - dateFrom WHERE condition:', 'DATE(quotes.created_at) >= ?');
     }
     
-    if (req.query.dateTo) {
-      console.log('🔍 Debug Stats - Processing dateTo filter:', req.query.dateTo);
+    if (dateTo && dateTo.trim()) {
+      console.log('🔍 Debug Stats - Processing dateTo filter:', dateTo);
       whereConditions.push('DATE(quotes.created_at) <= ?');
-      queryParams.push(req.query.dateTo);
+      queryParams.push(dateTo.trim());
       console.log('🔍 Debug Stats - dateTo WHERE condition:', 'DATE(quotes.created_at) <= ?');
     }
     
@@ -1542,7 +1546,7 @@ export async function exportQuotes(req, res) {
     let queryParams = [];
     
     // Búsqueda general
-    if (search && search.trim()) {
+    if (search && typeof search === 'string' && search.trim()) {
       whereConditions.push(`(
         quotes.id LIKE ? OR 
         clients.nombre LIKE ? OR 

@@ -13,12 +13,8 @@ export const quotesStoreService = {
   },
 
   // Obtener estadísticas de cotizaciones
-  async getStats(search = '', additionalParams = {}) {
+  async getStats(params = {}) {
     try {
-      const params = {
-        ...(search ? { search } : {}),
-        ...additionalParams
-      };
       const response = await api.get('/quotes-store/stats', { params });
       return response.data;
     } catch (error) {

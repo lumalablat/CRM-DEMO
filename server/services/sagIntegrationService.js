@@ -7,10 +7,10 @@ import { query } from '../config/db.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Configuración SAG
+// Configuración SAG - PRODUCCIÓN
 const SAG_CONFIG = {
   url: 'http://wssagpya.azurewebsites.net/ServiceSagWeb.svc/soap',
-  token: '43db56dd-dbdf-45f3-91c3-3eafc60ed3c7'
+  token: '43db56dd-dbdf-45f3-91c3-3eafc60ed2b6' // Producción: GRUPOFOKUSS-INVENTARIO-FL
 };
 
 export class SagIntegrationService {

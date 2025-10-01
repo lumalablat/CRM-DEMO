@@ -13,9 +13,9 @@ export const ordersStoreService = {
   },
 
   // Obtener estadísticas de pedidos
-  async getStats() {
+  async getStats(params = {}) {
     try {
-      const response = await api.get('/orders-store/stats');
+      const response = await api.get('/orders-store/stats', { params });
       return response.data;
     } catch (error) {
       console.error('Error obteniendo estadísticas de pedidos:', error);
@@ -52,6 +52,28 @@ export const ordersStoreService = {
       return response.data;
     } catch (error) {
       console.error('Error actualizando estado del pedido:', error);
+      throw error;
+    }
+  },
+
+  // Obtener opciones para filtros
+  async getFilterOptions() {
+    try {
+      const response = await api.get('/orders-store/filter-options');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo opciones de filtros:', error);
+      throw error;
+    }
+  },
+
+  // Actualizar un pedido completo
+  async updateOrder(id, orderData) {
+    try {
+      const response = await api.put(`/orders-store/${id}`, orderData);
+      return response.data;
+    } catch (error) {
+      console.error('Error actualizando pedido:', error);
       throw error;
     }
   }

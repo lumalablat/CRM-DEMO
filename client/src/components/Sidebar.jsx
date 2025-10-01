@@ -23,6 +23,7 @@ import {
 } from 'react-icons/fi';
 import logo from '../assets/LogoFokuss.png';
 import { clientService } from '../services/api';
+import { ordersStoreService } from '../services/ordersStoreService';
 
 
 const projectsSection = [
@@ -58,26 +59,7 @@ const projectsSection = [
   }
 ];
 
-const storeSection = [
-  { 
-    name: 'Cotizaciones Tienda', 
-    href: '/cotizaciones-tienda', 
-    icon: FiShoppingCart,
-    badge: null
-  },
-  { 
-    name: 'Pedidos Tienda', 
-    href: '/pedidos-tienda', 
-    icon: FiTruck,
-    badge: { text: '23', variant: 'success' }
-  },
-  { 
-    name: 'Recibos Caja Tienda', 
-    href: '/recibos-caja-tienda', 
-    icon: FiDollarSign,
-    badge: null
-  }
-];
+// storeSection se creará dinámicamente en el componente
 
 const otherSection = [
   { 
@@ -146,6 +128,7 @@ function SidebarSection({ title, items }) {
 
 export default function Sidebar({ open, setOpen }) {
   const [clientsStats, setClientsStats] = useState({ activos: 0 });
+  const [ordersStats, setOrdersStats] = useState({ pendientes: 0 });
 
   // Obtener estadísticas de clientes
   useEffect(() => {
@@ -162,6 +145,23 @@ export default function Sidebar({ open, setOpen }) {
     };
 
     fetchClientsStats();
+  }, []);
+
+  // Obtener estadísticas de pedidos
+  useEffect(() => {
+    const fetchOrdersStats = async () => {
+      try {
+        const response = await ordersStoreService.getStats();
+        if (response && response.success) {
+          setOrdersStats(response.data);
+        }
+      } catch (error) {
+        console.error('Error fetching orders stats:', error);
+        // Mantener valor por defecto en caso de error
+      }
+    };
+
+    fetchOrdersStats();
   }, []);
 
   // Actualizar la navegación con las estadísticas dinámicas
@@ -201,6 +201,28 @@ export default function Sidebar({ open, setOpen }) {
       href: '/productos', 
       icon: FiPackage,
       badge: { text: '156', variant: 'info' }
+    }
+  ];
+
+  // Sección de tienda con estadísticas dinámicas
+  const storeSectionWithStats = [
+    { 
+      name: 'Cotizaciones Tienda', 
+      href: '/cotizaciones-tienda', 
+      icon: FiShoppingCart,
+      badge: null
+    },
+    { 
+      name: 'Pedidos Tienda', 
+      href: '/pedidos-tienda', 
+      icon: FiTruck,
+      badge: ordersStats.pendientes > 0 ? { text: ordersStats.pendientes.toString(), variant: 'warning' } : null
+    },
+    { 
+      name: 'Recibos Caja Tienda', 
+      href: '/recibos-caja-tienda', 
+      icon: FiDollarSign,
+      badge: null
     }
   ];
 
@@ -248,7 +270,7 @@ export default function Sidebar({ open, setOpen }) {
           <SidebarSection items={navigationWithStats} />
 
           {/* Store Section */}
-          <SidebarSection title="Tienda" items={storeSection} />
+          <SidebarSection title="Tienda" items={storeSectionWithStats} />
 
           {/* Projects Section */}
           <SidebarSection title="Proyectos" items={projectsSection} />
