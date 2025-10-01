@@ -49,7 +49,7 @@ function normalizeValue(value) {
 }
 
 // Función helper para construir filtros
-function buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza, estado) {
+function buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza) {
   // Determinar si necesitamos JOIN con cities
   const needsCitiesJoin = search && search.trim();
   
@@ -93,25 +93,10 @@ function buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza, est
   }
   
   if (naturaleza && naturaleza.trim()) {
-    const naturalezaNormalizada = naturaleza.toLowerCase() === 'natural' ? 'natural' : 
-                                 naturaleza.toLowerCase() === 'juridica' ? 'juridica' : naturaleza;
     baseWhereClause += ' AND clients.naturaleza = ?';
-    params.push(naturalezaNormalizada);
+    params.push(naturaleza);
   }
   
-  if (estado && estado.trim()) {
-    const estados = estado.split(',').map(e => e.trim()).filter(e => e);
-    if (estados.length > 0) {
-      // Convertir strings a números para el filtro de estado
-      const estadosNumericos = estados.map(e => {
-        if (e.toLowerCase() === 'activo') return 1;
-        if (e.toLowerCase() === 'inactivo') return 0;
-        return parseInt(e) || e; // Si ya es un número o string numérico
-      });
-      baseWhereClause += ` AND clients.estado IN (${estadosNumericos.map(() => '?').join(',')})`;
-      params.push(...estadosNumericos);
-    }
-  }
 
   return { baseWhereClause, params, needsCitiesJoin };
 }
@@ -124,16 +109,22 @@ export async function getClient(req, res) {
       SELECT 
         clients.*,
         cities.name as ciudad_nombre,
-        documents_types.nombre as tipo_tercero_nombre
+        documents_types.nombre as tipo_documento_nombre,
+        act_comerciales_clientes.tipo as actividad_comercial_nombre,
+        origin.tipo as origen_tipo,
+        origin.origen as origen_nombre
       FROM clients 
       LEFT JOIN cities ON clients.ciudad = cities.dane_code 
-      LEFT JOIN documents_types ON clients.tipo_tercero = documents_types.id
+      LEFT JOIN documents_types ON clients.tipo_documento = documents_types.tipo
+      LEFT JOIN act_comerciales_clientes ON clients.actividad_comercial = act_comerciales_clientes.id
+      LEFT JOIN origin ON clients.origen COLLATE utf8mb4_unicode_ci = origin.tipo COLLATE utf8mb4_unicode_ci
       WHERE clients.id = ?
     `, [id]);
     
     if (clients.length === 0) {
       return res.status(404).json({ message: 'Cliente no encontrado' });
     }
+    
     
     res.json(clients[0]);
   } catch (error) {
@@ -152,8 +143,7 @@ export async function getClients(req, res) {
       dateTo = '',
       // Nuevos filtros
       ciudad = '',
-      naturaleza = '',
-      estado = ''
+      naturaleza = ''
     } = req.query;
     
     // Ensure proper integer conversion
@@ -162,17 +152,15 @@ export async function getClients(req, res) {
     const offsetNum = (pageNum - 1) * limitNum;
     
     // Construir filtros y parámetros usando la función helper
-    const { baseWhereClause, params, needsCitiesJoin } = buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza, estado);
+    const { baseWhereClause, params, needsCitiesJoin } = buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza);
     
     // Para conteo y estadísticas, usar JOIN solo cuando sea necesario
     const countFromClause = needsCitiesJoin 
       ? 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code' 
       : 'FROM clients';
     
-    // Para datos, hacer JOIN solo cuando sea necesario
-    const dataFromClause = needsCitiesJoin 
-      ? 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code' 
-      : 'FROM clients';
+    // Para datos, SIEMPRE hacer JOIN con cities, act_comerciales_clientes y documents_types para mostrar nombres
+    const dataFromClause = 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code LEFT JOIN act_comerciales_clientes ON clients.actividad_comercial = act_comerciales_clientes.id LEFT JOIN documents_types ON clients.tipo_documento = documents_types.tipo';
     
     // Obtener conteo total
     const countSql = `
@@ -187,18 +175,16 @@ export async function getClients(req, res) {
       SELECT 
         COUNT(*) as total,
         COUNT(CASE WHEN clients.estado = 1 THEN 1 END) as activos,
-        COUNT(CASE WHEN clients.naturaleza = 'juridica' AND clients.estado = 1 THEN 1 END) as empresas,
-        COUNT(CASE WHEN clients.naturaleza = 'natural' AND clients.estado = 1 THEN 1 END) as personas
+        COUNT(CASE WHEN clients.naturaleza = 'J' AND clients.estado = 1 THEN 1 END) as empresas,
+        COUNT(CASE WHEN clients.naturaleza = 'N' AND clients.estado = 1 THEN 1 END) as personas
       ${countFromClause}
       ${baseWhereClause}
     `;
     
     const [statsResult] = await query(statsSql, params);
     
-    // Obtener los datos con paginación - con nombres de ciudades solo cuando sea necesario
-    const selectFields = needsCitiesJoin 
-      ? 'clients.*, cities.name as ciudad_nombre'
-      : 'clients.*';
+    // Obtener los datos con paginación - SIEMPRE incluir ciudad_nombre, actividad_comercial_nombre y tipo_documento_nombre
+    const selectFields = 'clients.*, cities.name as ciudad_nombre, act_comerciales_clientes.tipo as actividad_comercial_nombre, documents_types.nombre as tipo_documento_nombre';
     
     const dataSql = `
       SELECT 
@@ -211,11 +197,6 @@ export async function getClients(req, res) {
     
     const clients = await query(dataSql, params);
     
-    // Debug logging para verificar la query ejecutada
-    console.log('🔍 Debug - Query ejecutada:', dataSql);
-    console.log('🔍 Debug - Parámetros:', params);
-    console.log('🔍 Debug - Clientes encontrados:', clients.length);
-    console.log('🔍 Debug - Maria Clara en resultados:', clients.find(c => c.id === 531));
     
     res.json({
       data: clients,
@@ -309,11 +290,11 @@ export async function createClient(req, res) {
       clientData.digito_verificacion = null;
     }
     
-    // 3. Campo tipo_documento: Obtener el tipo desde documents_types
+    // 3. Campo tipo_documento: Obtener el nombre desde documents_types
     if (clientData.tipo_documento) {
-      const [docType] = await query('SELECT tipo FROM documents_types WHERE id = ?', [clientData.tipo_documento]);
+      const [docType] = await query('SELECT nombre FROM documents_types WHERE tipo = ?', [clientData.tipo_documento]);
       if (docType) {
-        clientData.tipo_documento = docType.tipo;
+        clientData.tipo_documento = docType.nombre;
       }
     }
     
@@ -455,11 +436,11 @@ export async function updateClient(req, res) {
       clientData.digito_verificacion = null;
     }
     
-    // 3. Campo tipo_documento: Obtener el tipo desde documents_types
+    // 3. Campo tipo_documento: Obtener el nombre desde documents_types
     if (clientData.tipo_documento) {
-      const [docType] = await query('SELECT tipo FROM documents_types WHERE id = ?', [clientData.tipo_documento]);
+      const [docType] = await query('SELECT nombre FROM documents_types WHERE tipo = ?', [clientData.tipo_documento]);
       if (docType) {
-        clientData.tipo_documento = docType.tipo;
+        clientData.tipo_documento = docType.nombre;
       }
     }
     
@@ -615,12 +596,11 @@ export async function exportClients(req, res) {
       dateFrom = '', 
       dateTo = '',
       ciudad = '',
-      naturaleza = '',
-      estado = ''
+      naturaleza = ''
     } = req.query;
     
     // Reutilizar la misma lógica de filtros que getClients
-    const { baseWhereClause, params } = buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza, estado);
+    const { baseWhereClause, params } = buildFiltersAndParams(search, dateFrom, dateTo, ciudad, naturaleza);
     
     // Limitar exportación a máximo 10,000 registros por seguridad
     const countSql = `SELECT COUNT(*) as total FROM clients ${baseWhereClause}`;
@@ -633,24 +613,24 @@ export async function exportClients(req, res) {
       });
     }
     
-    // Obtener todos los datos para exportar - SIEMPRE con nombres de ciudades
-    const exportFromClause = 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code';
+    // Obtener todos los datos para exportar - SIEMPRE con nombres de ciudades, actividades comerciales y tipos de documento
+    const exportFromClause = 'FROM clients LEFT JOIN cities ON clients.ciudad = cities.dane_code LEFT JOIN departments ON cities.department_code = departments.code LEFT JOIN countries ON departments.country_code = countries.code LEFT JOIN act_comerciales_clientes ON clients.actividad_comercial = act_comerciales_clientes.id LEFT JOIN documents_types ON clients.tipo_documento = documents_types.tipo';
     const exportSql = `
       SELECT 
-        clients.id as 'ID',
         clients.nombre as 'Nombre/Razón Social',
         clients.documento as 'Documento',
-        clients.tipo_documento as 'Tipo Documento',
+        documents_types.nombre as 'Tipo Documento',
         clients.naturaleza as 'Naturaleza',
+        clients.genero as 'Género',
         clients.email as 'Correo Electrónico',
         clients.email_factura_electronica as 'Email Factura Electrónica',
         clients.telefono_principal as 'Teléfono Principal',
         clients.telefono_alterno as 'Teléfono Alterno',
+        countries.name as 'País',
+        departments.name as 'Departamento',
         cities.name as 'Ciudad',
         clients.direccion as 'Dirección',
-        clients.estado as 'Estado',
-        clients.tipo_cliente as 'Tipo Cliente',
-        clients.actividad_comercial as 'Actividad Comercial',
+        act_comerciales_clientes.tipo as 'Actividad Comercial',
         clients.forma_pago as 'Forma de Pago',
         clients.cupo_maximo as 'Cupo Máximo',
         clients.origen as 'Origen',
@@ -682,8 +662,7 @@ export async function exportClients(req, res) {
       ['Fecha Desde:', dateFrom || 'No especificada'],
       ['Fecha Hasta:', dateTo || 'No especificada'],
       ['Ciudad:', ciudad || 'Todas'],
-      ['Naturaleza:', naturaleza || 'Todas'],
-      ['Estado:', estado || 'Todos']
+      ['Naturaleza:', naturaleza || 'Todas']
     ];
     
     const metadataWorksheet = XLSX.utils.aoa_to_sheet(metadata);
@@ -800,7 +779,7 @@ export async function getCityLocationInfo(req, res) {
 export async function getDocumentsTypes(req, res) {
   try {
     const documentsTypes = await query(`
-      SELECT id, nombre as tipo 
+      SELECT tipo, nombre 
       FROM documents_types 
       ORDER BY nombre ASC
     `);
@@ -893,6 +872,7 @@ export async function getActividadesComerciales(req, res) {
   }
 }
 
+
 // Función para obtener solo estadísticas básicas (para el sidebar)
 export async function getClientsStats(req, res) {
   try {
@@ -902,8 +882,8 @@ export async function getClientsStats(req, res) {
       SELECT 
         COUNT(*) as total,
         SUM(CASE WHEN estado = 1 THEN 1 ELSE 0 END) as activos,
-        SUM(CASE WHEN estado = 1 AND naturaleza = 'juridica' THEN 1 ELSE 0 END) as empresas,
-        SUM(CASE WHEN estado = 1 AND naturaleza = 'natural' THEN 1 ELSE 0 END) as personas
+        SUM(CASE WHEN estado = 1 AND naturaleza = 'J' THEN 1 ELSE 0 END) as empresas,
+        SUM(CASE WHEN estado = 1 AND naturaleza = 'N' THEN 1 ELSE 0 END) as personas
       FROM clients 
     `;
     

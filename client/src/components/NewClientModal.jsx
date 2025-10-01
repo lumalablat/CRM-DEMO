@@ -502,28 +502,18 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
             Tipo Documento
           </label>
           <select
-            value={formData.tipo_documento}
+            value={formData.tipo_documento || ''}
             onChange={(e) => handleInputChange('tipo_documento', e.target.value)}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
           >
             <option value="">Seleccionar tipo</option>
-            {formData.naturaleza === 'J' ? (
-              dropdownOptions.documentsTypes
-                .filter(type => type.tipo.toUpperCase().includes('NIT'))
-                .map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.tipo}
-                  </option>
-                ))
-            ) : (
-              dropdownOptions.documentsTypes
-                .filter(type => !type.tipo.toUpperCase().includes('NIT'))
-                .map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.tipo}
-                  </option>
-                ))
-            )}
+            {dropdownOptions.documentsTypes
+              .filter(type => type.tipo)
+              .map(type => (
+                <option key={type.tipo} value={type.tipo}>
+                  {type.nombre}
+                </option>
+              ))}
           </select>
         </div>
         

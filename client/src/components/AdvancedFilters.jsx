@@ -168,7 +168,6 @@ export default function AdvancedFilters({
     const clearedFilters = {
       ciudad: '',
       naturaleza: '',
-      estado: '',
       dateFrom: '',
       dateTo: ''
     };
@@ -426,29 +425,11 @@ export default function AdvancedFilters({
               className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 min-h-[48px]"
             >
               <option value="">Todas</option>
-              <option value="natural">Persona Natural</option>
-              <option value="juridica">Persona Jurídica</option>
+              <option value="N">Persona Natural</option>
+              <option value="J">Persona Jurídica</option>
             </select>
           </div>
 
-          {/* Estado */}
-          <div>
-            <label className="label">
-              <span className="label-text flex items-center">
-                <FiCheck className="h-4 w-4 mr-2 text-gray-500" />
-                Estado
-              </span>
-            </label>
-            <select
-              value={localFilters.estado || ''}
-              onChange={(e) => handleFilterChange('estado', e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 min-h-[48px]"
-            >
-              <option value="">Todos</option>
-              <option value="activo">Activos</option>
-              <option value="inactivo">Inactivos</option>
-            </select>
-          </div>
 
           {/* Rango de fechas */}
           <div className="md:col-span-2 lg:col-span-1">

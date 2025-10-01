@@ -53,18 +53,21 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
     actividadesComerciales: []
   });
 
+
   const [errors, setErrors] = useState({});
 
   // Cargar datos iniciales cuando se abre el modal
   useEffect(() => {
     if (isOpen && clientId) {
-      loadClientData();
-      loadDropdownOptions();
+      // Primero cargar las opciones del dropdown, luego los datos del cliente
+      loadDropdownOptions().then((options) => {
+        loadClientData(options);
+      });
     }
   }, [isOpen, clientId]);
 
   // Cargar datos del cliente
-  const loadClientData = async () => {
+  const loadClientData = async (options = null) => {
     try {
       setLoading(true);
       const response = await clientService.getClient(clientId);
@@ -75,9 +78,30 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
         console.log('🔍 Client data received:', clientData);
         console.log('🔍 es_retenedor_fuente value:', clientData.es_retenedor_fuente, 'type:', typeof clientData.es_retenedor_fuente);
         
+        // Convertir valores específicos para mostrar correctamente
+        const processedClientData = {
+          ...clientData,
+          // Convertir es_retenedor_fuente: 0 -> "N", 1 -> "S", "N" -> "N", "S" -> "S"
+          es_retenedor_fuente: clientData.es_retenedor_fuente === 0 || clientData.es_retenedor_fuente === '0' ? 'N' : 
+                             clientData.es_retenedor_fuente === 1 || clientData.es_retenedor_fuente === '1' ? 'S' : 
+                             clientData.es_retenedor_fuente || '',
+          // Convertir iva: 0 -> "N", 1 -> "S", "N" -> "N", "S" -> "S"
+          iva: clientData.iva === 0 || clientData.iva === '0' ? 'N' : 
+               clientData.iva === 1 || clientData.iva === '1' ? 'S' : 
+               clientData.iva || '',
+          // Para el origen: si tenemos origen_tipo, buscar el ID correspondiente en las opciones
+          origen: clientData.origen_tipo ? 
+            ((options?.origins || dropdownOptions.origins).find(origin => origin.tipo === clientData.origen_tipo)?.id || '') : 
+            (clientData.origen || '')
+        };
+        
+        console.log('🔄 Processed client data - es_retenedor_fuente:', processedClientData.es_retenedor_fuente, 'iva:', processedClientData.iva);
+        console.log('🔍 Origen debug - origen_tipo:', clientData.origen_tipo, 'origen processed:', processedClientData.origen);
+        console.log('🔍 Available origins:', options?.origins || dropdownOptions.origins);
+        
         setFormData({
           ...formData,
-          ...clientData
+          ...processedClientData
         });
         
         // Si el cliente tiene una ciudad, cargar automáticamente país y departamento
@@ -92,7 +116,7 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
             // Actualizar formData con información de ubicación
             setFormData(prev => ({
               ...prev,
-              ...clientData,
+              ...processedClientData,
               country_code: locationData.country_code,
               department_code: locationData.department_code
             }));
@@ -139,7 +163,7 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
         clientService.getActividadesComerciales()
       ]);
 
-      const dropdownData = {
+      const options = {
         countries: countries?.data || [],
         documentsTypes: documentsTypes?.data || [],
         origins: origins?.data || [],
@@ -151,17 +175,8 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
         cities: []
       };
 
-      setDropdownOptions(dropdownData);
-
-      // Manejar la conversión de tipo_tercero para el dropdown
-      // Si viene tipo_tercero_nombre del backend, usarlo para mostrar pero mantener el ID
-      if (formData.tipo_tercero_nombre && formData.tipo_tercero) {
-        // El backend ya nos envió el nombre, mantener el ID como está
-        console.log('📋 Document type loaded:', {
-          id: formData.tipo_tercero,
-          name: formData.tipo_tercero_nombre
-        });
-      }
+      setDropdownOptions(options);
+      return options;
 
       // Cargar departamentos si ya hay un país seleccionado
       if (formData.country_code) {
@@ -169,18 +184,6 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
       }
     } catch (error) {
       console.error('Error loading dropdown options:', error);
-      // En caso de error, asegurar que todos los arrays estén inicializados
-      setDropdownOptions({
-        countries: [],
-        documentsTypes: [],
-        origins: [],
-        tiposRetencion: [],
-        tiposRespFiscal: [],
-        costCenters: [],
-        actividadesComerciales: [],
-        departments: [],
-        cities: []
-      });
     }
   };
 
@@ -518,23 +521,13 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
           >
             <option value="">Seleccionar tipo</option>
-            {formData.naturaleza === 'J' ? (
-              dropdownOptions.documentsTypes
-                .filter(type => type.tipo.toUpperCase().includes('NIT'))
-                .map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.tipo}
-                  </option>
-                ))
-            ) : (
-              dropdownOptions.documentsTypes
-                .filter(type => !type.tipo.toUpperCase().includes('NIT'))
-                .map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.tipo}
-                  </option>
-                ))
-            )}
+            {dropdownOptions.documentsTypes
+              .filter(type => type.tipo)
+              .map(type => (
+                <option key={type.tipo} value={type.tipo}>
+                  {type.nombre}
+                </option>
+              ))}
           </select>
         </div>
         

@@ -41,7 +41,6 @@ export default function Clientes() {
   const [advancedFilters, setAdvancedFilters] = useState({
     ciudad: '',
     naturaleza: '',
-    estado: '',
     dateFrom: '',
     dateTo: ''
   });
@@ -146,7 +145,6 @@ export default function Clientes() {
     const clearedFilters = {
       ciudad: '',
       naturaleza: '',
-      estado: '',
       dateFrom: '',
       dateTo: ''
     };
