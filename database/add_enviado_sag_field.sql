@@ -12,3 +12,5 @@ ALTER TABLE clients COMMENT = 'Tabla de clientes con integración SAG';
 
 
 
+
+
