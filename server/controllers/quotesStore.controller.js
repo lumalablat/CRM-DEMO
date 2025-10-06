@@ -134,7 +134,8 @@ export async function getQuotes(req, res) {
     
     const whereClause = whereConditions.length > 0 ? 'WHERE ' + whereConditions.join(' AND ') : '';
     
-    // Consulta principal con paginación optimizada
+    // VERSIÓN 2.0: Consulta principal con paginación optimizada
+    // SOLO MUESTRA LA ÚLTIMA VERSIÓN DE CADA COTIZACIÓN
     const quotesQuery = `
       SELECT 
         quotes.id,
@@ -147,14 +148,25 @@ export async function getQuotes(req, res) {
         COALESCE(cost_center.nombre, 'Sin centro de costo') as centro_costo,
         COALESCE(quote_status.estado, 'Sin estado') as estado,
         COALESCE(types_property.tipo_inmueble, 'Sin tipo') as tipo_inmueble,
-        quotes.motivo_anulacion
+        quotes.motivo_anulacion,
+        quotes.version,
+        quotes.origin_quote_id
       FROM quotes
       LEFT JOIN clients ON clients.id = quotes.client_id
       LEFT JOIN users ON users.id = quotes.created_by
       LEFT JOIN cost_center ON cost_center.id = quotes.centro_costo
       LEFT JOIN quote_status ON quote_status.id = quotes.estado
       LEFT JOIN types_property ON types_property.id = quotes.tipo_inmueble_id
-      ${whereClause}
+      WHERE quotes.id IN (
+        SELECT q1.id
+        FROM quotes q1
+        LEFT JOIN quotes q2 ON (
+          COALESCE(q1.origin_quote_id, q1.id) = COALESCE(q2.origin_quote_id, q2.id)
+          AND q1.version < q2.version
+        )
+        WHERE q2.id IS NULL
+      )
+      ${whereConditions.length > 0 ? 'AND ' + whereConditions.join(' AND ') : ''}
       ORDER BY COALESCE(quotes.created_at, quotes.id) DESC, quotes.id DESC
       LIMIT ${parseInt(limit)} OFFSET ${parseInt(offset)}
     `;
@@ -184,7 +196,7 @@ export async function getQuotes(req, res) {
       console.log('🔍 Debug - No se encontraron cotizaciones con estado 6');
     }
     
-    // Consulta para contar total
+    // VERSIÓN 2.0: Consulta para contar total - SOLO CUENTA ÚLTIMAS VERSIONES
     const countQuery = `
       SELECT COUNT(*) as total
       FROM quotes
@@ -193,7 +205,16 @@ export async function getQuotes(req, res) {
       LEFT JOIN cost_center ON cost_center.id = quotes.centro_costo
       LEFT JOIN quote_status ON quote_status.id = quotes.estado
       LEFT JOIN types_property ON types_property.id = quotes.tipo_inmueble_id
-      ${whereClause}
+      WHERE quotes.id IN (
+        SELECT q1.id
+        FROM quotes q1
+        LEFT JOIN quotes q2 ON (
+          COALESCE(q1.origin_quote_id, q1.id) = COALESCE(q2.origin_quote_id, q2.id)
+          AND q1.version < q2.version
+        )
+        WHERE q2.id IS NULL
+      )
+      ${whereConditions.length > 0 ? 'AND ' + whereConditions.join(' AND ') : ''}
     `;
     
     const countResult = await query(countQuery, queryParams);
@@ -1025,6 +1046,7 @@ export async function createQuote(req, res) {
       console.log('🔍 Debug - Usando estado: 6 (Nueva)');
 
       // Insertar nueva cotización - Solo campos requeridos
+      // VERSIÓN 1.0: Incluye version = 1 y origin_quote_id = NULL para versionamiento
       const insertQuery = `
         INSERT INTO quotes (
           client_id,
@@ -1048,11 +1070,13 @@ export async function createQuote(req, res) {
           estado,
           converted_to_order,
           referido,
+          version,
+          origin_quote_id,
           created_by,
           updated_by,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
       `;
 
       // Convertir centro_costo a string si es necesario
@@ -1088,8 +1112,10 @@ export async function createQuote(req, res) {
         estadoValue,                 // 19
         converted_to_order,          // 20
         referido || null,            // 21 referido
-        req.user.id,                 // 22 created_by
-        req.user.id                  // 23 updated_by
+        1,                           // 22 version (siempre 1 para nueva cotización)
+        null,                        // 23 origin_quote_id (NULL para versión original)
+        req.user.id,                 // 24 created_by
+        req.user.id                  // 25 updated_by
       ];
 
       console.log('🔍 Debug - Parámetros de inserción:', insertParams);
@@ -1236,10 +1262,11 @@ export async function createQuote(req, res) {
   }
 }
 
-// Actualizar cotización existente
+// Actualizar cotización existente - CON SISTEMA DE VERSIONAMIENTO
+// Cada actualización crea una nueva versión de la cotización
 export async function updateQuote(req, res) {
   try {
-    console.log('🔄 Iniciando actualización de cotización');
+    console.log('🔄 VERSIÓN 2.0 - Iniciando actualización de cotización CON VERSIONAMIENTO');
     console.log('🔍 Debug - ID de cotización:', req.params.id);
     console.log('🔍 Debug - Datos recibidos:', JSON.stringify(req.body, null, 2));
     console.log('🔍 Debug - forma_pago recibido:', req.body.forma_pago, 'tipo:', typeof req.body.forma_pago);
@@ -1341,48 +1368,69 @@ export async function updateQuote(req, res) {
     await connection.beginTransaction();
 
     try {
+      console.log('📝 PASO 1: Obtener datos de la cotización actual');
+      // Obtener la cotización actual para determinar versión y origin
+      const [currentQuote] = await connection.execute(
+        'SELECT version, origin_quote_id, id FROM quotes WHERE id = ?',
+        [id]
+      );
+      
+      if (!currentQuote || currentQuote.length === 0) {
+        throw new Error('Cotización no encontrada');
+      }
+      
+      const currentVersion = currentQuote[0].version || 1;
+      const originQuoteId = currentQuote[0].origin_quote_id || currentQuote[0].id;
+      const newVersion = currentVersion + 1;
+      
+      console.log('📊 Datos de versión:');
+      console.log('  - Cotización actual ID:', id);
+      console.log('  - Versión actual:', currentVersion);
+      console.log('  - Origin Quote ID:', originQuoteId);
+      console.log('  - Nueva versión a crear:', newVersion);
+      
       // Convertir centro_costo a string si es necesario
       const centroCostoStr = centro_costo ? centro_costo.toString() : null;
       
       // Usar forma_pago ID directamente (la columna es INT, no ENUM)
-      const formaPagoId = forma_pago !== null && forma_pago !== undefined ? parseInt(forma_pago) : 1; // Valor por defecto: ID 1 (CONTADO)
+      const formaPagoId = forma_pago !== null && forma_pago !== undefined ? parseInt(forma_pago) : 1;
       console.log('🔍 Debug Update - forma_pago ID recibido:', forma_pago, 'procesado a:', formaPagoId);
-      console.log('🔍 Debug Update - tipo_referidos recibido:', tipo_referidos, 'tipo:', typeof tipo_referidos);
-    console.log('🔍 Debug Update - financialData recibido:', financialData);
-    console.log('🔍 Debug Update - iva del financialData:', financialData.iva, 'tipo:', typeof financialData.iva);
-    console.log('🔍 Debug Update - descuento del nivel raíz:', descuento, 'tipo:', typeof descuento);
-    console.log('🔍 Debug Update - financialData.descuentoValue:', financialData.descuentoValue, 'tipo:', typeof financialData.descuentoValue);
-    console.log('🔍 Debug Update - financialData completo:', JSON.stringify(financialData, null, 2));
 
-      // Actualizar cotización
-      const updateQuery = `
-        UPDATE quotes SET
-          client_id = ?,
-          fecha_vencimiento = ?,
-          unidad_negocio = ?,
-          tipo_referidos = ?,
-          centro_costo = ?,
-          forma_pago = ?,
-          tiempo_entrega = ?,
-          direccion_entrega = ?,
-          ciudad = ?,
-          tipo_inmueble_id = ?,
-          descuento = ?,
-          descuento_value = ?,
-          nota_despacho = ?,
-          subtotal = ?,
-          flete = ?,
-          subtotal_con_descuento = ?,
-          iva = ?,
-          total = ?,
-          estado = ?,
-          converted_to_order = ?,
-          updated_by = ?,
-          updated_at = NOW()
-        WHERE id = ?
+      console.log('📝 PASO 2: Crear nueva versión de la cotización');
+      // CREAR NUEVA COTIZACIÓN (nueva versión) en lugar de actualizar
+      const insertQuery = `
+        INSERT INTO quotes (
+          client_id,
+          fecha_vencimiento,
+          unidad_negocio,
+          tipo_referidos,
+          centro_costo,
+          forma_pago,
+          tiempo_entrega,
+          direccion_entrega,
+          ciudad,
+          tipo_inmueble_id,
+          descuento,
+          descuento_value,
+          nota_despacho,
+          subtotal,
+          flete,
+          subtotal_con_descuento,
+          iva,
+          total,
+          estado,
+          converted_to_order,
+          referido,
+          version,
+          origin_quote_id,
+          created_by,
+          updated_by,
+          created_at,
+          updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
       `;
 
-      const updateParams = [
+      const insertParams = [
         client_id,
         fecha_vencimiento,
         unidad_negocio,
@@ -1393,8 +1441,8 @@ export async function updateQuote(req, res) {
         direccion_entrega,
         ciudad_entrega,
         tipo_inmueble,
-        descuentoPorcentaje, // PORCENTAJE del descuento (ej: 0.05 para 5%)
-        descuentoValue,      // VALOR EN DINERO del descuento
+        descuentoPorcentaje,
+        descuentoValue,
         nota_despacho ?? null,
         subtotal,
         flete,
@@ -1403,25 +1451,34 @@ export async function updateQuote(req, res) {
         totalFinal,
         estadoValue,
         converted_to_order,
+        referido || null,
+        newVersion,           // Nueva versión
+        originQuoteId,        // Siempre apunta a la versión 1 original
         req.user.id,
-        id
+        req.user.id
       ];
 
-      console.log('🔍 Debug - Ejecutando UPDATE en quotes...');
-      console.log('🔍 Debug - Query SQL:', updateQuery);
-      console.log('🔍 Debug - Parámetros:', updateParams);
-      console.log('🔍 Debug - formaPagoId específico:', formaPagoId, 'tipo:', typeof formaPagoId);
+      console.log('🔍 Debug - Ejecutando INSERT de nueva versión...');
+      console.log('🔍 Debug - Parámetros:', insertParams);
       
-      const updateResult = await connection.execute(updateQuery, updateParams);
+      const [insertResult] = await connection.execute(insertQuery, insertParams);
+      const newQuoteId = insertResult.insertId;
       
-      if (updateResult[0].affectedRows === 0) {
-        throw new Error('Cotización no encontrada');
-      }
+      console.log('✅ Nueva cotización creada con ID:', newQuoteId, 'Versión:', newVersion);
+      
+      console.log('📝 PASO 3: Registrar en tabla de versiones');
+      // Registrar en tabla de control de versiones
+      await connection.execute(
+        `INSERT INTO quote_versions (quote_id, quote_version_id, version, created_by, created_at)
+         VALUES (?, ?, ?, ?, NOW())`,
+        [originQuoteId, newQuoteId, newVersion, req.user.id]
+      );
+      
+      console.log('✅ Versión registrada en quote_versions');
+      
+      console.log('📝 PASO 4: Copiar productos a la nueva versión');
 
-      // Eliminar productos existentes
-      await connection.execute('DELETE FROM products_quotes WHERE quote_id = ?', [id]);
-
-      // Insertar productos actualizados
+      // Insertar productos en la nueva versión de cotización
       if (products && products.length > 0) {
         const productInsertQuery = `
           INSERT INTO products_quotes (
@@ -1446,7 +1503,7 @@ export async function updateQuote(req, res) {
           const productTotal = parseFloat(product.cantidad) * parseFloat(product.precio);
           
           const [parentResult] = await connection.execute(productInsertQuery, [
-            id,
+            newQuoteId,  // Usar el ID de la NUEVA versión de cotización
             null, // parent_id es NULL para productos principales
             product.codigo,
             product.descripcion,
@@ -1454,7 +1511,7 @@ export async function updateQuote(req, res) {
             parseFloat(product.cantidad),
             parseFloat(product.precio),
             productTotal,
-            parseFloat(product.descuento) || 0, // Agregar descuento del producto
+            parseFloat(product.descuento) || 0,
             req.user.id,
             req.user.id
           ]);
@@ -1467,7 +1524,7 @@ export async function updateQuote(req, res) {
               const componenteTotal = parseFloat(componente.cantidad) * parseFloat(componente.precio);
               
               await connection.execute(productInsertQuery, [
-                id,
+                newQuoteId,  // Usar el ID de la NUEVA versión de cotización
                 parentId, // parent_id apunta al producto padre
                 componente.codigo,
                 componente.descripcion,
@@ -1475,23 +1532,35 @@ export async function updateQuote(req, res) {
                 parseFloat(componente.cantidad),
                 parseFloat(componente.precio),
                 componenteTotal,
-                parseFloat(componente.descuento) || 0, // Agregar descuento del componente
+                parseFloat(componente.descuento) || 0,
                 req.user.id,
                 req.user.id
               ]);
             }
           }
         }
+        
+        console.log('✅ Productos copiados a nueva versión:', products.length, 'productos principales');
       }
 
       // Confirmar transacción
       await connection.commit();
+      
+      console.log('✅ Transacción completada exitosamente');
+      console.log('📊 Resumen:');
+      console.log('  - Nueva versión ID:', newQuoteId);
+      console.log('  - Versión número:', newVersion);
+      console.log('  - Origin Quote ID:', originQuoteId);
+      console.log('  - Productos:', products.length);
 
       res.json({
         success: true,
-        message: 'Cotización actualizada exitosamente',
+        message: `Cotización actualizada exitosamente - Versión ${newVersion} creada`,
         data: {
-          id: parseInt(id),
+          id: newQuoteId,  // Devolver el ID de la NUEVA versión
+          oldId: parseInt(id),  // ID de la versión anterior
+          version: newVersion,
+          originQuoteId: originQuoteId,
           client_id,
           fecha_vencimiento,
           unidad_negocio,
@@ -2334,4 +2403,119 @@ function generateQuoteHTML(quote, products) {
     </body>
     </html>
   `;
+}
+
+// Obtener historial de versiones de una cotización
+export async function getQuoteVersionHistory(req, res) {
+  try {
+    const { id } = req.params;
+    
+    console.log('📚 Obteniendo historial de versiones para cotización:', id);
+    
+    // Primero obtener la cotización actual para determinar el origin_quote_id
+    const [currentQuote] = await query(
+      'SELECT id, version, origin_quote_id FROM quotes WHERE id = ?',
+      [id]
+    );
+    
+    if (!currentQuote || currentQuote.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Cotización no encontrada'
+      });
+    }
+    
+    // Determinar el origin_quote_id (si es null, usar el mismo id)
+    const originQuoteId = currentQuote[0].origin_quote_id || currentQuote[0].id;
+    
+    console.log('📊 Origin Quote ID:', originQuoteId);
+    
+    // Obtener todas las versiones (incluyendo la versión 1 original)
+    const versionsQuery = `
+      SELECT 
+        quotes.id,
+        quotes.version,
+        quotes.origin_quote_id,
+        quotes.created_at,
+        quotes.updated_at,
+        quotes.total,
+        quotes.subtotal,
+        quotes.estado,
+        COALESCE(users.full_name, 'Usuario no encontrado') as created_by_name,
+        COALESCE(quote_status.estado, 'Sin estado') as estado_nombre
+      FROM quotes
+      LEFT JOIN users ON users.id = quotes.created_by
+      LEFT JOIN quote_status ON quote_status.id = quotes.estado
+      WHERE quotes.id = ? OR quotes.origin_quote_id = ?
+      ORDER BY quotes.version ASC
+    `;
+    
+    const versions = await query(versionsQuery, [originQuoteId, originQuoteId]);
+    
+    console.log('📚 Versiones encontradas:', versions.length);
+    
+    // También obtener información de quote_versions para detalles adicionales
+    const versionDetailsQuery = `
+      SELECT 
+        qv.*,
+        COALESCE(users.full_name, 'Usuario no encontrado') as modified_by_name
+      FROM quote_versions qv
+      LEFT JOIN users ON users.id = qv.created_by
+      WHERE qv.quote_id = ?
+      ORDER BY qv.version ASC
+    `;
+    
+    const versionDetails = await query(versionDetailsQuery, [originQuoteId]);
+    
+    // Combinar información
+    const versionsWithDetails = versions.map(v => {
+      const detail = versionDetails.find(d => d.quote_version_id === v.id);
+      return {
+        ...v,
+        modified_by: detail ? detail.modified_by_name : v.created_by_name,
+        notes: detail ? detail.notes : null,
+        is_current: v.id === parseInt(id)
+      };
+    });
+    
+    res.json({
+      success: true,
+      data: {
+        originQuoteId,
+        currentQuoteId: parseInt(id),
+        currentVersion: currentQuote[0].version,
+        totalVersions: versions.length,
+        versions: versionsWithDetails
+      }
+    });
+    
+  } catch (error) {
+    console.error('Error obteniendo historial de versiones:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo historial de versiones',
+      error: error.message
+    });
+  }
+}
+
+// Obtener una versión específica de una cotización
+export async function getQuoteVersion(req, res) {
+  try {
+    const { versionId } = req.params;
+    
+    console.log('📄 Obteniendo versión específica de cotización:', versionId);
+    
+    // Reutilizar la función getQuoteById pero con el versionId
+    req.params.id = versionId;
+    return getQuoteById(req, res);
+    
+  } catch (error) {
+    console.error('Error obteniendo versión de cotización:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo versión de cotización',
+      error: error.message
+    });
+  }
 }

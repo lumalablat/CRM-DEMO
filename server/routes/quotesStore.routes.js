@@ -25,6 +25,12 @@ router.get('/tipos-inmueble', quotesStoreController.getTiposInmueble);
 // Exportar cotizaciones a Excel (debe estar antes de /:id)
 router.get('/export/excel', quotesStoreController.exportQuotes);
 
+// Obtener historial de versiones de una cotización (debe estar antes de /:id)
+router.get('/:id/versions', quotesStoreController.getQuoteVersionHistory);
+
+// Obtener una versión específica de una cotización
+router.get('/:id/version/:versionId', quotesStoreController.getQuoteVersion);
+
 // Obtener una cotización específica
 router.get('/:id', quotesStoreController.getQuote);
 
