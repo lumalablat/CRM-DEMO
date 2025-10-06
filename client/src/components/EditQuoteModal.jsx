@@ -82,6 +82,12 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
   const [filteredClients, setFilteredClients] = useState([]);
   const [isSearchingClients, setIsSearchingClients] = useState(false);
 
+  // Estados para versionamiento
+  const [versions, setVersions] = useState([]);
+  const [currentVersion, setCurrentVersion] = useState(1);
+  const [selectedVersionId, setSelectedVersionId] = useState(null);
+  const [originQuoteId, setOriginQuoteId] = useState(null);
+
   // Estados para el formulario de productos
   const [productos, setProductos] = useState([]);
   
@@ -111,6 +117,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       loadQuoteData();
       loadOptions();
       loadEspacios();
+      loadVersionHistory(); // Cargar historial de versiones
     } else if (!isOpen) {
       // Limpiar datos cuando se cierra el modal
       setProductos([]);
@@ -172,6 +179,121 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       findAndSetReferido();
     }
   }, [formData.referido, options.referidos]);
+
+  // Función para cargar el historial de versiones
+  const loadVersionHistory = async () => {
+    try {
+      console.log('📚 Cargando historial de versiones para cotización:', quoteId);
+      const response = await fetch(`/api/quotes-store/${quoteId}/versions`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      
+      if (!response.ok) {
+        throw new Error('Error al cargar historial de versiones');
+      }
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setVersions(data.data.versions || []);
+        setCurrentVersion(data.data.currentVersion || 1);
+        setOriginQuoteId(data.data.originQuoteId);
+        setSelectedVersionId(quoteId);
+        console.log('✅ Historial cargado:', data.data.versions.length, 'versiones');
+      }
+    } catch (error) {
+      console.error('Error cargando historial de versiones:', error);
+      // No mostrar error al usuario, solo registrar en consola
+    }
+  };
+
+  // Función para cargar una versión específica
+  const loadSpecificVersion = async (versionId) => {
+    try {
+      setLoadingQuote(true);
+      console.log('📄 Cargando versión específica:', versionId);
+      
+      // Cargar datos de esa versión
+      const quoteResponse = await quotesStoreService.getQuote(versionId);
+      
+      if (!quoteResponse || !quoteResponse.success) {
+        throw new Error('Error al cargar versión');
+      }
+      
+      const quote = quoteResponse.data;
+      
+      // Cargar productos de esa versión
+      const productsResponse = await quotesStoreService.getQuoteProducts(versionId);
+      const products = productsResponse.data || [];
+      
+      // Actualizar formulario con datos de esa versión
+      setFormData({
+        client_id: quote.client_id || '',
+        fecha_cotizacion: quote.created_at ? new Date(quote.created_at).toLocaleDateString('es-CO') : '',
+        fecha_vencimiento: quote.fecha_vencimiento || '',
+        unidad_negocio: quote.unidad_negocio || '',
+        asesor_asignado: quote.asesor || user?.full_name || '',
+        tipo_referidos: quote.tipo_referidos ? quote.tipo_referidos.toString() : '',
+        referido: quote.referido || '',
+        centro_costo: quote.centro_costo ? quote.centro_costo.toString() : '',
+        forma_pago: quote.forma_pago ? quote.forma_pago.toString() : '',
+        tiempo_entrega: quote.tiempo_entrega || '',
+        direccion_entrega: quote.direccion_entrega || '',
+        ciudad_entrega: quote.ciudad || '',
+        tipo_inmueble: quote.tipo_inmueble_id ? quote.tipo_inmueble_id.toString() : ''
+      });
+      
+      if (quote.cliente_nombre) {
+        setClientSearch(quote.cliente_nombre);
+      }
+      
+      // Mapear productos
+      const mappedProducts = products.map(product => ({
+        id: product.id,
+        tipo: 'padre',
+        codigo: product.product_code || '',
+        descripcion: product.product_name || '',
+        nota: product.notes || '',
+        cantidad: product.quantity || 0,
+        precio: product.unit_price || 0,
+        descuento: product.descuento || 0,
+        componentes: product.componentes ? product.componentes.map(comp => ({
+          id: comp.id,
+          tipo: 'hijo',
+          codigo: comp.product_code || '',
+          descripcion: comp.product_name || '',
+          nota: comp.notes || '',
+          cantidad: comp.quantity || 0,
+          precio: comp.unit_price || 0,
+          descuento: comp.descuento || 0
+        })) : []
+      }));
+      
+      setProductos(mappedProducts);
+      
+      // Establecer datos financieros
+      const newFinancialData = {
+        flete: parseFloat(quote.flete) || 0,
+        descuentoValue: parseFloat(quote.descuento_value) || 0,
+        iva: parseFloat(quote.iva) || 0,
+        total: parseFloat(quote.total) || 0
+      };
+      
+      setFinancialData(newFinancialData);
+      financialDataRef.current = newFinancialData;
+      
+      setSelectedVersionId(versionId);
+      toast.success(`Versión ${quote.version} cargada`);
+      
+    } catch (error) {
+      console.error('Error cargando versión específica:', error);
+      toast.error('Error al cargar la versión seleccionada');
+    } finally {
+      setLoadingQuote(false);
+    }
+  };
 
   const loadQuoteData = async () => {
     try {
@@ -526,7 +648,24 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         financialData: financialDataRef.current // Incluir todos los datos financieros desde la ref
       };
 
-      await quotesStoreService.updateQuote(quoteId, quoteData);
+      const response = await quotesStoreService.updateQuote(quoteId, quoteData);
+      
+      // Verificar si la respuesta incluye información de la nueva versión
+      if (response && response.data) {
+        const { version, id: newQuoteId } = response.data;
+        if (version) {
+          toast.success(`Cotización actualizada - Versión ${version} creada exitosamente`);
+          // Recargar el historial de versiones si hay una nueva versión
+          if (newQuoteId && newQuoteId !== quoteId) {
+            console.log('✨ Nueva versión creada:', newQuoteId);
+          }
+        } else {
+          toast.success('Cotización actualizada exitosamente');
+        }
+      } else {
+        toast.success('Cotización actualizada exitosamente');
+      }
+      
       onSuccess();
     } catch (error) {
       console.error('Error actualizando cotización:', error);
@@ -662,6 +801,72 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
                       />
                     </div>
                   </div>
+
+                  {/* Selector de Versiones */}
+                  {versions.length > 0 && (
+                    <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center space-x-2">
+                          <FiFileText className="h-5 w-5 text-blue-600" />
+                          <h3 className="text-sm font-semibold text-blue-900">
+                            Historial de Versiones
+                          </h3>
+                          <span className="px-2 py-1 bg-blue-600 text-white text-xs rounded-full">
+                            {versions.length} versión{versions.length > 1 ? 'es' : ''}
+                          </span>
+                        </div>
+                        <span className="text-xs text-blue-700">
+                          Versión actual: <strong>V{currentVersion}</strong>
+                        </span>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-blue-900 mb-2">
+                            Ver versión:
+                          </label>
+                          <select
+                            value={selectedVersionId || ''}
+                            onChange={(e) => {
+                              const versionId = parseInt(e.target.value);
+                              if (versionId) {
+                                loadSpecificVersion(versionId);
+                              }
+                            }}
+                            className="w-full px-3 py-2 border border-blue-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                          >
+                            {versions.map((v) => (
+                              <option key={v.id} value={v.id}>
+                                Versión {v.version} 
+                                {v.is_current && ' (Actual)'}
+                                {' - '}
+                                {new Date(v.created_at).toLocaleDateString('es-CO', {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                                {' - '}
+                                ${formatCurrencyColombian(v.total)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        
+                        <div className="flex items-end">
+                          <div className="text-sm text-blue-700 bg-blue-100 p-3 rounded-md w-full">
+                            <p className="font-medium mb-1">ℹ️ Información:</p>
+                            <p className="text-xs">
+                              • Puedes ver cualquier versión anterior<br />
+                              • Al guardar se creará una nueva versión<br />
+                              • El historial completo se mantiene
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Resto del formulario igual que CreateQuoteModal */}
                   {/* Fila 2: Fecha Vencimiento y Unidad de Negocio */}
