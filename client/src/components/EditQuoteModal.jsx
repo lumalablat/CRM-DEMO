@@ -386,37 +386,41 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         setClientSearch(quote.cliente_nombre);
       }
       
-      // Mapear productos al formato esperado
-      // El backend ya devuelve los productos organizados con estructura padre-hijo
+      // El backend ya devuelve los productos organizados por espacios con estructura padre-hijo
+      // Solo necesitamos mapear los productos dentro de cada espacio para asegurar el formato correcto
       
-      const mappedProducts = products.map(product => {
-        
-        return {
-          id: product.id,
-          tipo: 'padre',
-          espacio: '',
-          codigo: product.codigo || '',
-          descripcion: product.descripcion || '',
-          cantidad: parseFloat(product.cantidad) || 1,
-          precio: parseFloat(product.precio) || 0, // Convertir string a número
-          descuento: (parseFloat(product.descuento) || 0) / 100, // Convertir de 1000 a 10%
-          subtotal: product.total || ((parseFloat(product.cantidad) || 1) * (parseFloat(product.precio) || 0)),
-          nota: product.nota || '',
-          componentes: product.componentes ? product.componentes.map(componente => ({
+      const mappedProductsBySpaces = products.map(espacio => ({
+        espacio_id: espacio.espacio_id,
+        espacio_nombre: espacio.espacio_nombre,
+        productos: espacio.productos.map(producto => ({
+          id: producto.id,
+          product_id: producto.product_id,
+          espacio_id: producto.espacio_id,
+          codigo: producto.codigo || '',
+          descripcion: producto.descripcion || '',
+          cantidad: parseFloat(producto.cantidad) || 1,
+          precio: parseFloat(producto.precio) || 0,
+          descuento: (parseFloat(producto.descuento) || 0) / 100, // Convertir de 10 a 0.1 (10%)
+          valor_descuento: parseFloat(producto.valor_descuento) || 0,
+          nota: producto.nota || '',
+          posicion: producto.posicion || 1,
+          componentes: producto.componentes ? producto.componentes.map(componente => ({
             id: componente.id,
+            product_id: componente.product_id,
             codigo: componente.codigo || '',
             descripcion: componente.descripcion || '',
             cantidad: parseFloat(componente.cantidad) || 1,
-            precio: parseFloat(componente.precio) || 0, // Convertir string a número
-            descuento: (parseFloat(componente.descuento) || 0) / 100, // Convertir de 1000 a 10%
-            subtotal: componente.total || ((parseFloat(componente.cantidad) || 1) * (parseFloat(componente.precio) || 0)),
-            nota: componente.nota || ''
+            precio: parseFloat(componente.precio) || 0,
+            descuento: (parseFloat(componente.descuento) || 0) / 100, // Convertir de 10 a 0.1 (10%)
+            valor_descuento: parseFloat(componente.valor_descuento) || 0,
+            nota: componente.nota || '',
+            subtotal: parseFloat(componente.cantidad) * parseFloat(componente.precio) * (1 - (parseFloat(componente.descuento) || 0) / 100)
           })) : []
-        };
-      });
+        }))
+      }));
       
-      console.log('🔍 Debug - Productos mapeados finales:', mappedProducts);
-      setProductos(mappedProducts);
+      console.log('🔍 Debug - Productos organizados por espacios:', mappedProductsBySpaces);
+      setProductos(mappedProductsBySpaces);
       
       // Establecer datos financieros iniciales SOLO UNA VEZ (no cambia después)
       console.log('🔍 DEBUG - quote.flete:', quote.flete, 'tipo:', typeof quote.flete);

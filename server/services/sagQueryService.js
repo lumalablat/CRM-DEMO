@@ -40,6 +40,34 @@ export class SagQueryService {
     }
   }
 
+  // Método para consultar artículos por descripción
+  async getArticulosPorDescripcion(searchTerm = '') {
+    try {
+      console.log(`🔍 Consultando artículos por descripción con término: "${searchTerm}"`);
+      
+      // Consulta que busca por descripción del artículo
+      const sqlQuery = `
+        SELECT TOP 50 k_sc_codigo_articulo, sc_detalle_articulo
+        FROM articulos 
+        WHERE sc_activo = 'S'
+          ${searchTerm ? `AND sc_detalle_articulo LIKE '%${searchTerm}%'` : ''}
+        ORDER BY sc_detalle_articulo
+      `;
+
+      const soapXml = this.buildSoapXml('consultaSagJson', sqlQuery);
+      const response = await this.sendToSag(soapXml);
+      
+      if (response.success) {
+        return this.parseJsonResponse(response.responseXml);
+      } else {
+        throw new Error(response.error || 'Error consultando artículos por descripción');
+      }
+    } catch (error) {
+      console.error('Error consultando artículos por descripción:', error);
+      throw error;
+    }
+  }
+
   // Método para obtener descripción de un artículo específico
   async getArticuloDescripcion(codigo) {
     try {

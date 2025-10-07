@@ -10,6 +10,7 @@ router.use(authenticate);
 // Rutas para consultas SAG
 router.get('/espacios', sagQueryController.getEspacios);
 router.get('/articulos/codigos', sagQueryController.getArticulosCodigos);
+router.get('/articulos/descripcion', sagQueryController.getArticulosPorDescripcion);
 router.get('/articulos/descripcion/:codigo', sagQueryController.getArticuloDescripcion);
 router.get('/articulos/componentes/:codigo', sagQueryController.getArticuloComponentes);
 router.get('/articulos/precio/:codigo', sagQueryController.calcularPrecioProducto);

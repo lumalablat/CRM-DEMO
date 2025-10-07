@@ -8,7 +8,8 @@ import {
   FiTrash2,
   FiDollarSign,
   FiX,
-  FiEdit3
+  FiEdit3,
+  FiHome
 } from 'react-icons/fi';
 
 // Función debounce helper
@@ -44,6 +45,43 @@ function formatCurrencyColombian(amount) {
 }
 
 const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initialProducts = [], initialFinancialData = {} }) => {
+  
+  // Función para convertir productos iniciales a estructura de espacios
+  const convertirProductosAEstructuraEspacios = (productos) => {
+    console.log('🔧 CONVERSIÓN - Productos recibidos:', productos);
+    
+    if (!productos || productos.length === 0) {
+      console.log('🔧 CONVERSIÓN - No hay productos o array vacío');
+      return [];
+    }
+    
+    // Si ya tiene la estructura de espacios, devolverlo tal como está
+    if (productos[0] && productos[0].productos) {
+      console.log('🔧 CONVERSIÓN - Ya tiene estructura de espacios:', productos);
+      return productos;
+    }
+    
+    // Si tiene la estructura antigua (productos directos), convertirla
+    console.log('🔧 CONVERSIÓN - Convirtiendo estructura antigua a nueva');
+    const espaciosMap = {};
+    productos.forEach(producto => {
+      console.log('🔧 CONVERSIÓN - Procesando producto:', producto);
+      const espacioNombre = producto.espacio || 'Sin espacio';
+      if (!espaciosMap[espacioNombre]) {
+        espaciosMap[espacioNombre] = {
+          espacio: espacioNombre,
+          espacio_id: Date.now() + Math.random(),
+          espacio_nombre: espacioNombre,
+          productos: []
+        };
+      }
+      espaciosMap[espacioNombre].productos.push(producto);
+    });
+    
+    const resultado = Object.values(espaciosMap);
+    console.log('🔧 CONVERSIÓN - Resultado final:', resultado);
+    return resultado;
+  };
   const [productForm, setProductForm] = useState({
     espacio: '',
     codigo: '',
@@ -55,8 +93,11 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   const [productos, setProductos] = useState([]);
   const [codigosArticulos, setCodigosArticulos] = useState([]);
   const [showCodigoDropdown, setShowCodigoDropdown] = useState(false);
+  const [descripcionesArticulos, setDescripcionesArticulos] = useState([]);
+  const [showDescripcionDropdown, setShowDescripcionDropdown] = useState(false);
   const [isLoadingProductData, setIsLoadingProductData] = useState(false);
   const [isLoadingCodigos, setIsLoadingCodigos] = useState(false);
+  const [isLoadingDescripciones, setIsLoadingDescripciones] = useState(false);
   const [componentesPrevios, setComponentesPrevios] = useState([]);
   const [notasComponentes, setNotasComponentes] = useState({});
   const [flete, setFlete] = useState('');
@@ -98,12 +139,18 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   // Efecto para inicializar valores cuando se pasan valores iniciales
   useEffect(() => {
     if (!isInitialized.current) {
-      // Solo log en desarrollo si es necesario
-      // console.log('🔍 useEffect INICIALIZACIÓN - Inicializando ProductForm');
+      console.log('🔍 useEffect INICIALIZACIÓN - Inicializando ProductForm');
+      console.log('🔍 useEffect INICIALIZACIÓN - initialProducts recibidos:', initialProducts);
+      console.log('🔍 useEffect INICIALIZACIÓN - initialProducts.length:', initialProducts.length);
       
       if (initialProducts.length > 0) {
-        // console.log('🔍 useEffect INICIALIZACIÓN - Cargando productos:', initialProducts.length);
-        setProductos(initialProducts);
+        console.log('🔍 useEffect INICIALIZACIÓN - Productos iniciales:', initialProducts);
+        const productosConvertidos = convertirProductosAEstructuraEspacios(initialProducts);
+        console.log('🔍 useEffect INICIALIZACIÓN - Productos convertidos:', productosConvertidos);
+        setProductos(productosConvertidos);
+        console.log('🔍 useEffect INICIALIZACIÓN - Estado productos establecido');
+      } else {
+        console.log('🔍 useEffect INICIALIZACIÓN - No hay productos iniciales');
       }
       
       if (initialFinancialData.flete !== undefined) {
@@ -153,6 +200,30 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     []
   );
 
+  // Función para buscar descripciones de artículos con debounce
+  const searchDescripcionesArticulos = useCallback(
+    debounce(async (searchTerm) => {
+      if (!searchTerm || searchTerm.length < 2) {
+        setDescripcionesArticulos([]);
+        return;
+      }
+
+      setIsLoadingDescripciones(true);
+      try {
+        // Buscar artículos por descripción
+        const response = await sagQueryService.getArticulosPorDescripcion(searchTerm);
+        setDescripcionesArticulos(response.data || []);
+      } catch (error) {
+        console.error('Error buscando descripciones:', error);
+        setDescripcionesArticulos([]);
+        toast.error('Error buscando descripciones de artículos');
+      } finally {
+        setIsLoadingDescripciones(false);
+      }
+    }, 300),
+    []
+  );
+
   // Función para manejar cambios en el formulario de productos
   const handleProductFormChange = (field, value) => {
     setProductForm(prev => ({
@@ -163,6 +234,12 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     // Si cambia el código, buscar descripción y precio
     if (field === 'codigo' && value) {
       loadArticuloData(value);
+    }
+
+    // Si cambia la descripción, buscar códigos que coincidan
+    if (field === 'descripcion' && value) {
+      searchDescripcionesArticulos(value);
+      setShowDescripcionDropdown(true);
     }
   };
 
@@ -204,6 +281,16 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     } finally {
       setIsLoadingProductData(false);
     }
+  };
+
+  // Función para seleccionar una descripción de artículo
+  const handleDescripcionSelect = (codigo) => {
+    setProductForm(prev => ({
+      ...prev,
+      codigo: codigo
+    }));
+    setShowDescripcionDropdown(false);
+    loadArticuloData(codigo);
   };
 
   // Función para calcular subtotal del producto actual aplicando descuento
@@ -281,9 +368,11 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   // Función para calcular el subtotal general
   // Función para calcular el subtotal SIN descuento (precio original de todos los productos)
   const calcularSubtotalGeneral = () => {
-    const subtotal = productos.reduce((total, producto) => {
-      const precioOriginal = parseFloat(producto.precio) * parseFloat(producto.cantidad);
-      return total + precioOriginal;
+    const subtotal = productos.reduce((total, espacio) => {
+      return total + espacio.productos.reduce((espacioTotal, producto) => {
+        const precioOriginal = parseFloat(producto.precio) * parseFloat(producto.cantidad);
+        return espacioTotal + precioOriginal;
+      }, 0);
     }, 0);
     // Redondear a 2 decimales
     return Math.round(subtotal * 100) / 100;
@@ -291,14 +380,16 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Función para calcular el descuento total (suma de descuentos de cada producto)
   const calcularDescuentoTotal = () => {
-    const descuentoTotal = productos.reduce((total, producto) => {
-      const precioOriginal = parseFloat(producto.precio) * parseFloat(producto.cantidad);
-      const descuentoDecimal = typeof producto.descuento === 'string' 
-        ? convertirDescuentoADecimal(producto.descuento)
-        : parseFloat(producto.descuento) || 0;
-      const descuento = precioOriginal * descuentoDecimal;
-      
-      return total + descuento;
+    const descuentoTotal = productos.reduce((total, espacio) => {
+      return total + espacio.productos.reduce((espacioTotal, producto) => {
+        const precioOriginal = parseFloat(producto.precio) * parseFloat(producto.cantidad);
+        const descuentoDecimal = typeof producto.descuento === 'string' 
+          ? convertirDescuentoADecimal(producto.descuento)
+          : parseFloat(producto.descuento) || 0;
+        const descuento = precioOriginal * descuentoDecimal;
+        
+        return espacioTotal + descuento;
+      }, 0);
     }, 0);
     
     // Redondear a 2 decimales
@@ -369,6 +460,21 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     }
   }, [productos, onFinancialDataChange]); // Solo productos y callback - flete se lee de la ref
 
+  // Efecto para cerrar dropdowns cuando se hace clic fuera
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (!event.target.closest('.dropdown-container')) {
+        setShowCodigoDropdown(false);
+        setShowDescripcionDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
   // Función para validar y formatear el descuento
   const handleDescuentoChange = (value) => {
     // Solo permitir números enteros (sin decimales)
@@ -424,7 +530,11 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Función para eliminar un producto
   const eliminarProducto = (productoId) => {
-    const nuevosProductos = productos.filter(p => p.id !== productoId);
+    const nuevosProductos = productos.map(espacio => ({
+      ...espacio,
+      productos: espacio.productos.filter(producto => producto.id !== productoId)
+    })).filter(espacio => espacio.productos.length > 0); // Eliminar espacios vacíos
+    
     setProductos(nuevosProductos);
     onProductosChange(nuevosProductos);
     sendFinancialData();
@@ -477,10 +587,13 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         };
       });
 
-      // Actualizar la lista de productos
-      const nuevosProductos = productos.map(p => 
-        p.id === productToEdit.id ? productoActualizado : p
-      );
+      // Actualizar la lista de productos buscando dentro de los espacios
+      const nuevosProductos = productos.map(espacio => ({
+        ...espacio,
+        productos: espacio.productos.map(producto => 
+          producto.id === productToEdit.id ? productoActualizado : producto
+        )
+      }));
       
       setProductos(nuevosProductos);
       onProductosChange(nuevosProductos);
@@ -498,18 +611,28 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     }
   };
 
-  // Función para reordenar productos
+  // Función para reordenar productos dentro de su espacio
   const reordenarProducto = (producto, nuevaPosicion) => {
     const posicion = parseInt(nuevaPosicion);
     
-    if (posicion < 1 || posicion > productos.length) {
-      toast.error(`La posición debe estar entre 1 y ${productos.length}`);
+    // Encontrar el espacio que contiene el producto
+    const espacioContenedor = productos.find(espacio => 
+      espacio.productos.some(p => p.id === producto.id)
+    );
+    
+    if (!espacioContenedor) {
+      toast.error('No se encontró el espacio del producto');
+      return;
+    }
+    
+    if (posicion < 1 || posicion > espacioContenedor.productos.length) {
+      toast.error(`La posición debe estar entre 1 y ${espacioContenedor.productos.length}`);
       return;
     }
 
     // Convertir a índice (base 0)
     const nuevoIndice = posicion - 1;
-    const indiceActual = productos.findIndex(p => p.id === producto.id);
+    const indiceActual = espacioContenedor.productos.findIndex(p => p.id === producto.id);
     
     if (nuevoIndice === indiceActual) {
       toast.error('El producto ya está en esa posición');
@@ -517,13 +640,19 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
     }
 
     // Crear nueva lista de productos
-    const nuevosProductos = [...productos];
-    
-    // Remover el producto de su posición actual
-    const [productoMovido] = nuevosProductos.splice(indiceActual, 1);
-    
-    // Insertar en la nueva posición
-    nuevosProductos.splice(nuevoIndice, 0, productoMovido);
+    const nuevosProductos = productos.map(espacio => {
+      if (espacio.espacio === espacioContenedor.espacio) {
+        const productosEspacio = [...espacio.productos];
+        const [productoMovido] = productosEspacio.splice(indiceActual, 1);
+        productosEspacio.splice(nuevoIndice, 0, productoMovido);
+        
+        return {
+          ...espacio,
+          productos: productosEspacio
+        };
+      }
+      return espacio;
+    });
     
     setProductos(nuevosProductos);
     onProductosChange(nuevosProductos);
@@ -601,8 +730,26 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         productoPadre.componentes.push(componenteHijo);
       });
 
-      // Agregar producto padre y sus componentes a la lista
-      const nuevosProductos = [...productos, productoPadre];
+      // Agregar producto padre agrupado por espacio
+      const nuevosProductos = [...productos];
+      
+      // Buscar si ya existe un espacio para este producto
+      const espacioExistente = nuevosProductos.find(espacio => espacio.espacio === productForm.espacio);
+      
+      if (espacioExistente) {
+        // Si el espacio existe, agregar el producto a su array
+        espacioExistente.productos.push(productoPadre);
+      } else {
+        // Si el espacio no existe, crear un nuevo espacio
+        const nuevoEspacio = {
+          espacio: productForm.espacio,
+          espacio_id: Date.now(),
+          espacio_nombre: productForm.espacio,
+          productos: [productoPadre]
+        };
+        nuevosProductos.push(nuevoEspacio);
+      }
+      
       setProductos(nuevosProductos);
       onProductosChange(nuevosProductos);
       sendFinancialData();
@@ -618,6 +765,8 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
       });
       setCodigosArticulos([]);
       setShowCodigoDropdown(false);
+      setDescripcionesArticulos([]);
+      setShowDescripcionDropdown(false);
       setComponentesPrevios([]);
       setNotasComponentes({});
 
@@ -708,17 +857,51 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
           </div>
 
           {/* Descripción */}
-          <div>
+          <div className="relative dropdown-container">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Descripción
             </label>
-            <input
-              type="text"
-              value={productForm.descripcion}
-              disabled
-              className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-600"
-              placeholder="Se completa automáticamente"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                value={productForm.descripcion}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  handleProductFormChange('descripcion', value);
+                  setShowDescripcionDropdown(true);
+                }}
+                onFocus={() => setShowDescripcionDropdown(true)}
+                placeholder="Buscar por descripción..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
+              />
+              <FiSearch className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+            </div>
+            
+            {/* Dropdown de descripciones */}
+            {showDescripcionDropdown && descripcionesArticulos.length > 0 && (
+              <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-auto">
+                {isLoadingDescripciones ? (
+                  <div className="px-4 py-2 text-sm text-gray-500">Buscando...</div>
+                ) : (
+                  descripcionesArticulos.map((articulo, index) => (
+                    <button
+                      key={articulo.k_sc_codigo_articulo || `descripcion-${index}`}
+                      type="button"
+                      onClick={() => {
+                        handleDescripcionSelect(articulo.k_sc_codigo_articulo);
+                      }}
+                      className="w-full px-4 py-2 text-left hover:bg-gray-100 focus:bg-gray-100"
+                    >
+                      <div className="flex flex-col">
+                        <span className="font-medium text-gray-900">{articulo.k_sc_codigo_articulo}</span>
+                        <span className="text-sm text-gray-600">{articulo.sc_detalle_articulo}</span>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+            
             {isLoadingProductData && (
               <div className="text-xs text-gray-500 mt-1">Cargando datos...</div>
             )}
@@ -893,64 +1076,91 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
           </button>
         </div>
       </div>
-
+      
       {/* Lista de Productos Agregados */}
+      {console.log('🔍 RENDER - Productos actuales:', productos)}
+      {console.log('🔍 RENDER - Estructura detallada:', JSON.stringify(productos, null, 2))}
       {productos.length > 0 && (
-        <div>
-          <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
-            <FiPackage className="h-5 w-5 mr-2" />
-            Productos Agregados ({productos.length})
-          </h3>
+  <div>
+    <h3 className="text-lg font-medium text-gray-900 mb-4 flex items-center">
+      <FiPackage className="h-5 w-5 mr-2" />
+      Productos Agregados ({productos.reduce((total, espacio) => total + (espacio.productos ? espacio.productos.length : 0), 0)})
+    </h3>
+    
+    <div className="space-y-6">
+      {console.log('🔍 FILTRO - Espacios antes del filtro:', productos)}
+      {productos.filter(espacio => {
+        const hasProducts = espacio.productos && espacio.productos.length > 0;
+        console.log(`🔍 FILTRO - Espacio "${espacio.espacio_nombre}":`, {
+          hasProducts,
+          productosLength: espacio.productos ? espacio.productos.length : 'undefined',
+          productos: espacio.productos
+        });
+        return hasProducts;
+      }).map((espacio, espacioIndex) => (
+        <div key={espacio.espacio_id || `espacio-${espacioIndex}`} className="bg-gray-50 border border-gray-200 rounded-lg overflow-hidden">
+          {/* Header del Espacio */}
+          <div className="bg-gray-100 px-6 py-3 border-b border-gray-200">
+            <h4 className="text-md font-semibold text-gray-800 flex items-center">
+              <FiHome className="h-4 w-4 mr-2" />
+              Espacio: {espacio.espacio_nombre || 'Sin espacio'}
+              <span className="ml-2 text-sm font-normal text-gray-600">
+                ({espacio.productos ? espacio.productos.length : 0} productos)
+              </span>
+            </h4>
+          </div>
           
-          <div className="space-y-4">
-            {productos.map((producto, index) => (
-              <div key={producto.id || `product-${index}`} className="bg-white border border-gray-200 rounded-lg overflow-hidden">
-                {/* Producto Padre */}
-                <div className="bg-gray-50 px-6 py-4 border-b border-gray-200">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
-                      <div className="flex items-center space-x-2">
+          {/* Productos del Espacio */}
+          <div className="space-y-2 p-4">
+            {espacio.productos && espacio.productos.length > 0 ? (
+              espacio.productos.map((producto, index) => (
+                <div key={producto.id || `product-${index}`} className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+                  {/* Producto Padre */}
+                  <div className="bg-gray-50 px-6 py-4 border-b border-gray-200">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-4">
                         <div className="flex items-center space-x-2">
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                            #{index + 1}
-                          </span>
-                          <FiPackage className="h-4 w-4 text-gray-500" />
-                          <span className="text-sm font-medium text-gray-900">
-                            {producto.codigo} - {producto.descripcion}
-                          </span>
+                          <div className="flex items-center space-x-2">
+                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                              #{index + 1}
+                            </span>
+                            <FiPackage className="h-4 w-4 text-gray-500" />
+                            <span className="text-sm font-medium text-gray-900">
+                              {producto.codigo} - {producto.descripcion}
+                            </span>
+                          </div>
                         </div>
+                        <span className="text-xs text-gray-500">
+                          Cantidad: {producto.cantidad || 0} | Precio: ${formatCurrencyColombian(producto.precio || 0)} | Descuento: {((producto.descuento || 0) * 100).toFixed(2)}% | Valor descuento: ${formatCurrencyColombian((producto.precio || 0) * (producto.cantidad || 0) * (producto.descuento || 0))}
+                          {(producto.descuento || 0) > 0 && (
+                            <span className="text-green-600 ml-1">
+                              (Precio con descuento: ${formatCurrencyColombian((producto.precio || 0) * (1 - (producto.descuento || 0)))})
+                            </span>
+                          )}
+                        </span>
                       </div>
-                      <span className="text-xs text-gray-500">
-                        Cantidad: {producto.cantidad || 0} | Precio: ${formatCurrencyColombian(producto.precio || 0)} | Descuento: {((producto.descuento || 0) * 100).toFixed(2)}% | Valor descuento: ${formatCurrencyColombian((producto.precio || 0) * (producto.cantidad || 0) * (producto.descuento || 0))}
-                        {(producto.descuento || 0) > 0 && (
-                          <span className="text-green-600 ml-1">
-                            (Precio con descuento: ${formatCurrencyColombian((producto.precio || 0) * (1 - (producto.descuento || 0)))})
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <div className="text-xs text-gray-500">
-                        Espacio: {producto.espacio}
-                      </div>
-                      <div className="flex items-center space-x-1">
-                        <input
-                          type="number"
-                          min="1"
-                          max={productos.length}
-                          value={productToReorder?.id === producto.id ? reorderPosition : ''}
-                          onChange={(e) => {
-                            if (productToReorder?.id === producto.id) {
-                              setReorderPosition(e.target.value);
-                            } else {
-                              setProductToReorder(producto);
-                              setReorderPosition(e.target.value);
-                            }
-                          }}
-                          placeholder="Pos"
-                          className="w-12 px-1 py-1 text-xs border border-gray-300 rounded text-center focus:outline-none focus:ring-1 focus:ring-lime-500"
-                          title={`Posición (1-${productos.length})`}
-                        />
+                      <div className="flex items-center space-x-2">
+                        <div className="text-xs text-gray-500">
+                          Posición: {producto.posicion || index + 1}
+                        </div>
+                        <div className="flex items-center space-x-1">
+                          <input
+                            type="number"
+                            min="1"
+                            max={espacio.productos.length}
+                            value={productToReorder?.id === producto.id ? reorderPosition : ''}
+                            onChange={(e) => {
+                              if (productToReorder?.id === producto.id) {
+                                setReorderPosition(e.target.value);
+                              } else {
+                                setProductToReorder(producto);
+                                setReorderPosition(e.target.value);
+                              }
+                            }}
+                            placeholder="Pos"
+                            className="w-12 px-1 py-1 text-xs border border-gray-300 rounded text-center focus:outline-none focus:ring-1 focus:ring-lime-500"
+                            title={`Posición (1-${espacio.productos.length})`}
+                          />
                         {productToReorder?.id === producto.id && reorderPosition && (
                           <button
                             type="button"
@@ -1046,80 +1256,88 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                     </table>
                   </div>
                 )}
+                </div>
+              ))
+            ) : (
+              <div className="text-center py-4 text-gray-500">
+                No hay productos en este espacio
               </div>
-            ))}
+            )}
           </div>
+        </div>
+      ))}
+    </div>
+  </div>
+)}
 
-          {/* Resumen Financiero Completo */}
-          {productos.length > 0 && (
-            <div className="mt-6 bg-gray-50 border border-gray-200 rounded-lg p-6">
-              <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                <FiDollarSign className="h-5 w-5 mr-2" />
-                Resumen Financiero
-              </h4>
-              
-              <div className="space-y-3">
-                {/* Subtotal */}
-                <div className="flex justify-between items-center py-2 border-b border-gray-200">
-                  <span className="text-gray-700 font-medium">Subtotal:</span>
-                  <span className="text-gray-900 font-semibold">
-                    ${formatCurrencyColombian(calcularSubtotalGeneral())}
-                  </span>
+      {/* Resumen Financiero Completo */}
+      {productos.length > 0 && (
+        <div className="mt-6 bg-gray-50 border border-gray-200 rounded-lg p-6">
+          <h4 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+            <FiDollarSign className="h-5 w-5 mr-2" />
+            Resumen Financiero
+          </h4>
+          
+          <div className="space-y-3">
+            {/* Subtotal */}
+            <div className="flex justify-between items-center py-2 border-b border-gray-200">
+              <span className="text-gray-700 font-medium">Subtotal:</span>
+              <span className="text-gray-900 font-semibold">
+                ${formatCurrencyColombian(calcularSubtotalGeneral())}
+              </span>
+            </div>
+
+            {/* Flete */}
+            <div className="flex justify-between items-center py-2 border-b border-gray-200">
+              <span className="text-gray-700 font-medium">Flete:</span>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="text"
+                  value={flete}
+                  onChange={(e) => handleFleteChange(e.target.value)}
+                  placeholder="0"
+                  className="w-32 px-2 py-1 border border-gray-300 rounded text-right focus:outline-none focus:ring-2 focus:ring-lime-500"
+                />
+              </div>
+            </div>
+
+            {/* Descuento */}
+            <div className="flex justify-between items-center py-2 border-b border-gray-200">
+              <span className="text-gray-700 font-medium">Descuento:</span>
+              <div className="text-right">
+                <div className="text-gray-900 font-semibold">
+                  {calcularPorcentajeDescuento().toFixed(2)}%
                 </div>
-
-                {/* Flete */}
-                <div className="flex justify-between items-center py-2 border-b border-gray-200">
-                  <span className="text-gray-700 font-medium">Flete:</span>
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="text"
-                      value={flete}
-                      onChange={(e) => handleFleteChange(e.target.value)}
-                      placeholder="0"
-                      className="w-32 px-2 py-1 border border-gray-300 rounded text-right focus:outline-none focus:ring-2 focus:ring-lime-500"
-                    />
-                  </div>
-                </div>
-
-                {/* Descuento */}
-                <div className="flex justify-between items-center py-2 border-b border-gray-200">
-                  <span className="text-gray-700 font-medium">Descuento:</span>
-                  <div className="text-right">
-                    <div className="text-gray-900 font-semibold">
-                      {calcularPorcentajeDescuento().toFixed(2)}%
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      ${formatCurrencyColombian(calcularDescuentoTotal())}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Subtotal con descuento */}
-                <div className="flex justify-between items-center py-2 border-b border-gray-200">
-                  <span className="text-gray-700 font-medium">Subtotal con descuento:</span>
-                  <span className="text-gray-900 font-semibold">
-                    ${formatCurrencyColombian(calcularSubtotalConDescuento())}
-                  </span>
-                </div>
-
-                {/* IVA */}
-                <div className="flex justify-between items-center py-2 border-b border-gray-200">
-                  <span className="text-gray-700 font-medium">IVA (19%):</span>
-                  <span className="text-gray-900 font-semibold">
-                    ${formatCurrencyColombian(calcularIVA())}
-                  </span>
-                </div>
-
-                {/* Total */}
-                <div className="flex justify-between items-center py-3 bg-blue-50 rounded-lg px-4 mt-4">
-                  <span className="text-lg font-bold text-blue-900">Total:</span>
-                  <span className="text-2xl font-bold text-blue-900">
-                    ${formatCurrencyColombian(calcularTotal())}
-                  </span>
+                <div className="text-sm text-gray-600">
+                  ${formatCurrencyColombian(calcularDescuentoTotal())}
                 </div>
               </div>
             </div>
-          )}
+
+            {/* Subtotal con descuento */}
+            <div className="flex justify-between items-center py-2 border-b border-gray-200">
+              <span className="text-gray-700 font-medium">Subtotal con descuento:</span>
+              <span className="text-gray-900 font-semibold">
+                ${formatCurrencyColombian(calcularSubtotalConDescuento())}
+              </span>
+            </div>
+
+            {/* IVA */}
+            <div className="flex justify-between items-center py-2 border-b border-gray-200">
+              <span className="text-gray-700 font-medium">IVA (19%):</span>
+              <span className="text-gray-900 font-semibold">
+                ${formatCurrencyColombian(calcularIVA())}
+              </span>
+            </div>
+
+            {/* Total */}
+            <div className="flex justify-between items-center py-3 bg-blue-50 rounded-lg px-4 mt-4">
+              <span className="text-lg font-bold text-blue-900">Total:</span>
+              <span className="text-2xl font-bold text-blue-900">
+                ${formatCurrencyColombian(calcularTotal())}
+              </span>
+            </div>
+          </div>
         </div>
       )}
 

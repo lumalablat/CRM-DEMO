@@ -45,6 +45,29 @@ export async function getArticulosCodigos(req, res) {
   }
 }
 
+// Obtener artículos por descripción con búsqueda opcional
+export async function getArticulosPorDescripcion(req, res) {
+  try {
+    const { search } = req.query;
+    console.log(`🔍 Controlador: Obteniendo artículos por descripción, búsqueda: "${search}"`);
+    
+    const articulos = await SagQueryService.getArticulosPorDescripcion(search);
+    
+    res.json({
+      success: true,
+      data: articulos,
+      message: 'Artículos obtenidos por descripción exitosamente'
+    });
+  } catch (error) {
+    console.error('Error obteniendo artículos por descripción:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo artículos por descripción: ' + error.message,
+      error: error.message
+    });
+  }
+}
+
 // Obtener descripción de un artículo específico
 export async function getArticuloDescripcion(req, res) {
   try {
@@ -117,6 +140,7 @@ export async function calcularPrecioProducto(req, res) {
 export const sagQueryController = {
   getEspacios,
   getArticulosCodigos,
+  getArticulosPorDescripcion,
   getArticuloDescripcion,
   getArticuloComponentes,
   calcularPrecioProducto

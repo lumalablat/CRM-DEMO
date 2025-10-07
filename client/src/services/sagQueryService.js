@@ -78,6 +78,27 @@ export const sagQueryService = {
     }
   },
 
+  // Obtener artículos por descripción con búsqueda opcional
+  async getArticulosPorDescripcion(search = '') {
+    try {
+      console.log('🔍 Frontend - Solicitando artículos por descripción con búsqueda:', search);
+      const params = search ? { search } : {};
+      const response = await api.get('/sag-query/articulos/descripcion', { params });
+      console.log('✅ Frontend - Artículos por descripción recibidos:', response.data);
+      return response.data;
+    } catch (error) {
+      console.error('❌ Frontend - Error obteniendo artículos por descripción:', {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status,
+        code: error.code
+      });
+      handleSagError(error, 'artículos por descripción');
+      // Devolver array vacío en lugar de lanzar error para que no se quede cargando
+      return { success: true, data: [] };
+    }
+  },
+
   // Obtener descripción de un artículo específico
   async getArticuloDescripcion(codigo) {
     try {

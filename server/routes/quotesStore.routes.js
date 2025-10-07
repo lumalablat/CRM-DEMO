@@ -58,4 +58,7 @@ router.post('/:id/convert-to-order', authorize('admin'), async (req, res) => {
   ordersStoreController.convertQuoteToOrder(req, res);
 });
 
+// Endpoint temporal para migración de posicion
+router.post('/migrate-posicion', quotesStoreController.addPosicionField);
+
 export default router;
