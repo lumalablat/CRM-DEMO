@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { sagQueryService } from '../services/sagQueryService';
 import { toast } from 'react-hot-toast';
 import { 
@@ -75,36 +75,47 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
   const fleteRef = useRef(0);
 
 
-  // Efecto para inicializar valores cuando se pasan valores iniciales
+  // Refs para almacenar valores anteriores y detectar cambios reales
+  const prevInitialProductsRef = useRef(null);
+  const prevInitialFinancialDataRef = useRef(null);
+
+  // Efecto para detectar cambios reales en los datos iniciales
   useEffect(() => {
-    // Resetear el flag cuando cambien las props principales
-    console.log('⚠️ RESET useEffect - initialProducts cambió:', initialProducts);
-    console.log('⚠️ RESET useEffect - initialFinancialData cambió:', initialFinancialData);
-    console.log('⚠️ RESET useEffect - RESETEANDO isInitialized a false');
-    isInitialized.current = false;
+    const productsChanged = JSON.stringify(initialProducts) !== JSON.stringify(prevInitialProductsRef.current);
+    const financialDataChanged = JSON.stringify(initialFinancialData) !== JSON.stringify(prevInitialFinancialDataRef.current);
+    
+    if (productsChanged || financialDataChanged) {
+      // Solo log en desarrollo si es necesario
+      // console.log('⚠️ RESET useEffect - Datos iniciales cambiaron, reseteando inicialización');
+      isInitialized.current = false;
+      
+      // Actualizar las referencias
+      prevInitialProductsRef.current = initialProducts;
+      prevInitialFinancialDataRef.current = initialFinancialData;
+    }
   }, [initialProducts, initialFinancialData]);
 
+  // Efecto para inicializar valores cuando se pasan valores iniciales
   useEffect(() => {
-    console.log('🔍 useEffect INICIALIZACIÓN - isInitialized:', isInitialized.current);
-    console.log('🔍 useEffect INICIALIZACIÓN - initialFinancialData.flete:', initialFinancialData.flete);
-    
     if (!isInitialized.current) {
+      // Solo log en desarrollo si es necesario
+      // console.log('🔍 useEffect INICIALIZACIÓN - Inicializando ProductForm');
+      
       if (initialProducts.length > 0) {
-        console.log('🔍 useEffect INICIALIZACIÓN - Cargando productos:', initialProducts.length);
+        // console.log('🔍 useEffect INICIALIZACIÓN - Cargando productos:', initialProducts.length);
         setProductos(initialProducts);
       }
+      
       if (initialFinancialData.flete !== undefined) {
         const fleteValue = initialFinancialData.flete;
         const fleteFormatted = fleteValue ? parseInt(fleteValue).toLocaleString('es-CO') : '';
-        console.log('🔍 useEffect INICIALIZACIÓN - Estableciendo flete:', fleteFormatted);
         setFlete(fleteFormatted);
-        // Actualizar también la ref
         fleteRef.current = fleteValue || 0;
-        console.log('🔍 useEffect INICIALIZACIÓN - fleteRef.current:', fleteRef.current);
       }
+      
       isInitialized.current = true;
       
-      // Enviar datos financieros después de la inicialización (con delay para evitar problemas de timing)
+      // Enviar datos financieros después de la inicialización
       setTimeout(() => {
         if (onFinancialDataChange) {
           const financialData = {
@@ -113,12 +124,11 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
             iva: 0,
             total: 0
           };
-          console.log('🔍 useEffect INICIALIZACIÓN - Enviando financialData inicial:', financialData);
           onFinancialDataChange(financialData);
         }
       }, 100);
     }
-  }, [initialProducts, initialFinancialData, onFinancialDataChange]);
+  }, [initialProducts, initialFinancialData]);
 
   // Función para buscar códigos de artículos con debounce
   const searchCodigosArticulos = useCallback(
@@ -390,6 +400,26 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
       ...prev,
       [codigoComponente]: nota
     }));
+  };
+
+  // Función para enviar datos financieros
+  const sendFinancialData = () => {
+    if (onFinancialDataChange) {
+      const descuentoTotal = calcularDescuentoTotal();
+      const fleteValue = fleteRef.current;
+      const subtotalConDescuento = calcularSubtotalConDescuento();
+      const ivaValue = Math.round((subtotalConDescuento + fleteValue) * 0.19 * 100) / 100;
+      const totalValue = Math.round((subtotalConDescuento + fleteValue + ivaValue) * 100) / 100;
+      
+      const financialData = {
+        flete: fleteValue,
+        descuentoValue: descuentoTotal,
+        iva: ivaValue,
+        total: totalValue
+      };
+      
+      onFinancialDataChange(financialData);
+    }
   };
 
   // Función para eliminar un producto
@@ -742,18 +772,18 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                 className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-600"
                 placeholder="Auto"
               />
-              {/* Mostrar precio con descuento si hay descuento */}
+              {/* Mostrar valor descuento si hay descuento */}
               {productForm.descuento && parseFloat(productForm.descuento.replace(',', '.')) > 0 && (
                 <div className="text-xs text-green-600 mt-1">
-                  Con descuento: ${formatCurrencyColombian((productForm.precio || 0) * (1 - convertirDescuentoADecimal(productForm.descuento)))}
+                  Valor descuento: ${formatCurrencyColombian((productForm.precio || 0) * parseFloat(productForm.cantidad || 1) * convertirDescuentoADecimal(productForm.descuento))}
                 </div>
               )}
             </div>
 
-            {/* Subtotal */}
+            {/* Subtotal con descuento */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Subtotal
+                Subtotal con descuento
               </label>
               <input
                 type="text"
@@ -891,7 +921,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
                         </div>
                       </div>
                       <span className="text-xs text-gray-500">
-                        Cantidad: {producto.cantidad || 0} | Precio: ${formatCurrencyColombian(producto.precio || 0)} | Descuento: {((producto.descuento || 0) * 100).toFixed(2)}% | Subtotal: ${formatCurrencyColombian(producto.subtotal || 0)}
+                        Cantidad: {producto.cantidad || 0} | Precio: ${formatCurrencyColombian(producto.precio || 0)} | Descuento: {((producto.descuento || 0) * 100).toFixed(2)}% | Valor descuento: ${formatCurrencyColombian((producto.precio || 0) * (producto.cantidad || 0) * (producto.descuento || 0))}
                         {(producto.descuento || 0) > 0 && (
                           <span className="text-green-600 ml-1">
                             (Precio con descuento: ${formatCurrencyColombian((producto.precio || 0) * (1 - (producto.descuento || 0)))})

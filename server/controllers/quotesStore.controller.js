@@ -56,8 +56,8 @@ export async function getQuotes(req, res) {
         whereConditions.push(`quotes.tipo_inmueble_id IN (${placeholders})`);
         queryParams.push(...tipoInmueble);
       } else {
-        whereConditions.push('quotes.tipo_inmueble_id = ?');
-        queryParams.push(tipoInmueble);
+      whereConditions.push('quotes.tipo_inmueble_id = ?');
+      queryParams.push(tipoInmueble);
       }
     }
     
@@ -292,8 +292,8 @@ export async function getStats(req, res) {
         whereConditions.push(`quotes.tipo_inmueble_id IN (${placeholders})`);
         queryParams.push(...tipoInmueble);
       } else {
-        whereConditions.push('quotes.tipo_inmueble_id = ?');
-        queryParams.push(tipoInmueble);
+      whereConditions.push('quotes.tipo_inmueble_id = ?');
+      queryParams.push(tipoInmueble);
       }
     }
     
@@ -797,18 +797,23 @@ export async function getQuoteProducts(req, res) {
     const latestId = latestRows && latestRows.length > 0 ? latestRows[0].id : id;
     console.log(`📊 [PRODUCTOS] Usando ID ${latestId} (versión ${latestRows[0]?.version || 'N/A'})`);
 
-    // Verificar si existen registros en model_has_products para el grupo original
+    // Cada versión tiene sus propios productos en model_has_products
+    // Versión 1 (4762): origin_quote = null, productos en model_id = 4762
+    // Versión 2 (4763): origin_quote = 4762, productos en model_id = 4763
+    const targetId = id; // Siempre usar el ID de la versión solicitada
+    
+    // Verificar si existen registros en model_has_products para esta versión específica
     const checkModelHasProducts = `
       SELECT COUNT(*) as count
       FROM model_has_products 
       WHERE model_id = ? AND deleted_at IS NULL
     `;
-    const modelCount = await query(checkModelHasProducts, [groupId]);
-    console.log(`📊 [PRODUCTOS] Registros en model_has_products para grupo ${groupId}: ${modelCount[0].count}`);
+    const modelCount = await query(checkModelHasProducts, [targetId]);
+    console.log(`📊 [PRODUCTOS] Registros en model_has_products para versión ${targetId}: ${modelCount[0].count}`);
 
-    // Consulta base de productos - usar el grupo original (4762) no la versión actual (4763)
-    const productsQuery = `
-      SELECT 
+    // Consulta base de productos - usar la versión específica solicitada
+      const productsQuery = `
+        SELECT 
         mhp.id,
         mhp.product_id,
         mhp.componente,
@@ -832,9 +837,8 @@ export async function getQuoteProducts(req, res) {
         mhp.id ASC
     `;
 
-    // Siempre consultar los productos del grupo original (4762), no de la versión actual (4763)
-    console.log(`🔁 [PRODUCTOS] Consultando model_has_products para grupo original: ${groupId}`);
-    let products = await query(productsQuery, [groupId]);
+    console.log(`🔁 [PRODUCTOS] Consultando model_has_products para versión específica: ${targetId}`);
+    let products = await query(productsQuery, [targetId]);
     console.log(`🔁 [PRODUCTOS] Resultado model_has_products: ${products ? products.length : 0} registros`);
 
     // Si aún no hay productos en model_has_products, intentar con cualquier versión del grupo que tenga productos
@@ -929,7 +933,7 @@ export async function getQuoteProducts(req, res) {
       
       organizedProducts.push(productData);
     });
-
+    
     console.log(`📊 [PRODUCTOS] Productos organizados: {
       totalProductos: ${products ? products.length : 0},
       productosPadre: ${parentProducts.length},
@@ -1611,10 +1615,35 @@ export async function updateQuote(req, res) {
       
       console.log('✅ Versión registrada en quote_versions');
       
-      console.log('📝 PASO 4: Copiar productos a la nueva versión');
+      console.log('📝 PASO 4: Copiar productos de la versión anterior');
+
+      // Obtener productos de la versión anterior para copiarlos
+      const previousProductsQuery = `
+        SELECT 
+          mhp.product_id,
+          mhp.componente,
+          mhp.espacio_id,
+          mhp.codigo_producto,
+          mhp.descripcion_producto,
+          mhp.observaciones,
+          mhp.cantidad,
+          mhp.precio,
+          mhp.descuento,
+          mhp.valor_descuento,
+          mhp.codigo_grupo,
+          mhp.grupo
+        FROM model_has_products mhp
+        WHERE mhp.model_id = ? AND mhp.deleted_at IS NULL
+        ORDER BY 
+          CASE WHEN mhp.componente IS NULL THEN 0 ELSE 1 END,
+          mhp.id ASC
+      `;
+      
+      const previousProducts = await connection.execute(previousProductsQuery, [id]);
+      console.log(`📦 Productos de la versión anterior (${id}): ${previousProducts[0].length} registros`);
 
       // NUEVO: Insertar productos en model_has_products para la nueva versión
-      if (products && products.length > 0) {
+      if (previousProducts[0] && previousProducts[0].length > 0) {
         console.log('📦 Insertando productos en model_has_products (nueva versión)...');
         
         const productInsertQuery = `
@@ -1637,73 +1666,74 @@ export async function updateQuote(req, res) {
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
         `;
 
-        for (const product of products) {
+        // Separar productos padre e hijos
+        const parentProducts = previousProducts[0].filter(p => p.componente === null);
+        const childProducts = previousProducts[0].filter(p => p.componente !== null);
+        
+        console.log(`📦 Productos a copiar: ${parentProducts.length} padres, ${childProducts.length} hijos`);
+
+        // Insertar productos padre
+        for (const product of parentProducts) {
           // Calcular valor_descuento para el producto padre
           const precioProducto = parseFloat(product.precio);
           const cantidadProducto = parseFloat(product.cantidad);
           const descuentoProducto = parseFloat(product.descuento) || 0;
           const valorDescuentoProducto = Math.round(descuentoProducto * precioProducto * cantidadProducto * 100) / 100;
           
-          console.log(`📦 Insertando producto padre: ${product.codigo} - ${product.descripcion}`);
+          console.log(`📦 Insertando producto padre: ${product.codigo_producto} - ${product.descripcion_producto}`);
           
-          // product_id: Para padres, usar el ka_nl_articulo de SAG
-          const productId = product.ka_nl_articulo || product.codigo || product.id || null;
+          // product_id: Usar el product_id de la versión anterior
+          const productId = product.product_id;
           
           const [parentResult] = await connection.execute(productInsertQuery, [
             newQuoteId,                           // model_id (nueva versión)
             'quotes',                             // model_type
-            productId,                            // product_id (ka_nl_articulo)
+            productId,                            // product_id
             null,                                 // componente (NULL para padres)
             product.espacio_id || null,           // espacio_id
-            product.codigo,                       // codigo_producto (k_sc_codigo_articulo)
-            product.descripcion,                  // descripcion_producto (sc_detalle_articulo)
-            product.nota ?? null,                 // observaciones
+            product.codigo_producto,              // codigo_producto
+            product.descripcion_producto,         // descripcion_producto
+            product.observaciones ?? null,        // observaciones
             cantidadProducto,                     // cantidad
             precioProducto,                       // precio
             descuentoProducto,                    // descuento (porcentaje)
             valorDescuentoProducto,               // valor_descuento (en pesos)
-            product.codigo_grupo || null,         // codigo_grupo (ka_ni_grupo)
-            product.grupo || null                 // grupo (sc_detalle_grupo)
+            product.codigo_grupo || null,         // codigo_grupo
+            product.grupo || null                 // grupo
           ]);
 
           const parentModelId = parentResult.insertId;
           const parentProductId = productId;
+        }
 
-          // Guardar componentes hijos si existen
-          if (product.componentes && product.componentes.length > 0) {
-            console.log(`📦 Insertando ${product.componentes.length} componentes hijos`);
-            
-            for (const componente of product.componentes) {
-              const precioComponente = parseFloat(componente.precio);
-              const cantidadComponente = parseFloat(componente.cantidad);
-              const descuentoComponente = parseFloat(componente.descuento) || 0;
-              const valorDescuentoComponente = Math.round(descuentoComponente * precioComponente * cantidadComponente * 100) / 100;
-              
-              // product_id para hijos: concatenar ka_nl_articulo del padre + hijo
-              const hijoKaNlArticulo = componente.ka_nl_articulo || componente.codigo || componente.id || '';
-              const productIdHijo = parentProductId ? `${parentProductId}${hijoKaNlArticulo}` : hijoKaNlArticulo;
-              
-              await connection.execute(productInsertQuery, [
-                newQuoteId,                           // model_id (nueva versión)
-                'quotes',                             // model_type
-                productIdHijo,                        // product_id (concatenado padre+hijo)
-                parentProductId,                      // componente (ka_nl_articulo del padre)
-                componente.espacio_id || product.espacio_id || null, // espacio_id
-                componente.codigo,                    // codigo_producto
-                componente.descripcion,               // descripcion_producto
-                componente.nota ?? null,              // observaciones
-                cantidadComponente,                   // cantidad
-                precioComponente,                     // precio
-                descuentoComponente,                  // descuento
-                valorDescuentoComponente,             // valor_descuento
-                componente.codigo_grupo || product.codigo_grupo || null, // codigo_grupo
-                componente.grupo || product.grupo || null // grupo
-              ]);
-            }
-          }
+        // Insertar productos hijos
+        for (const child of childProducts) {
+          const precioComponente = parseFloat(child.precio);
+          const cantidadComponente = parseFloat(child.cantidad);
+          const descuentoComponente = parseFloat(child.descuento) || 0;
+          const valorDescuentoComponente = Math.round(descuentoComponente * precioComponente * cantidadComponente * 100) / 100;
+          
+          console.log(`📦 Insertando producto hijo: ${child.codigo_producto} - ${child.descripcion_producto}`);
+          
+          await connection.execute(productInsertQuery, [
+            newQuoteId,                           // model_id (nueva versión)
+            'quotes',                             // model_type
+            child.product_id,                     // product_id
+            child.componente,                     // componente (product_id del padre)
+            child.espacio_id || null,             // espacio_id
+            child.codigo_producto,                // codigo_producto
+            child.descripcion_producto,           // descripcion_producto
+            child.observaciones ?? null,          // observaciones
+            cantidadComponente,                   // cantidad
+            precioComponente,                     // precio
+            descuentoComponente,                  // descuento
+            valorDescuentoComponente,             // valor_descuento
+            child.codigo_grupo || null,           // codigo_grupo
+            child.grupo || null                   // grupo
+          ]);
         }
         
-        console.log('✅ Productos copiados a nueva versión en model_has_products:', products.length, 'productos principales');
+        console.log('✅ Productos copiados a nueva versión en model_has_products:', parentProducts.length + childProducts.length, 'productos totales');
       }
 
       // Confirmar transacción
@@ -1798,8 +1828,8 @@ export async function exportQuotes(req, res) {
         whereConditions.push(`quotes.tipo_inmueble_id IN (${placeholders})`);
         queryParams.push(...tipoInmueble);
       } else {
-        whereConditions.push('quotes.tipo_inmueble_id = ?');
-        queryParams.push(tipoInmueble);
+      whereConditions.push('quotes.tipo_inmueble_id = ?');
+      queryParams.push(tipoInmueble);
       }
     }
     

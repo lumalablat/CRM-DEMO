@@ -225,6 +225,16 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       
       const quote = quoteResponse.data;
       
+      console.log('[FRONT][FINANCIERO] Datos de quote recibidos en loadSpecificVersion:', quote);
+      console.log('[FRONT][FINANCIERO] Campos financieros disponibles:', {
+        flete: quote.flete,
+        descuento_value: quote.descuento_value,
+        iva: quote.iva,
+        total: quote.total,
+        subtotal: quote.subtotal,
+        descuento: quote.descuento
+      });
+      
       // Establecer el ID original para mostrar
       const idParaMostrar = quote.id_original || quote.origin_quote || quote.id;
       setDisplayQuoteId(idParaMostrar);
@@ -233,6 +243,8 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       console.log('[FRONT][PRODUCTOS] solicitando productos en loadSpecificVersion para versionId:', versionId);
       const productsResponse = await quotesStoreService.getQuoteProducts(versionId);
       const products = productsResponse.data || [];
+      console.log('[FRONT][PRODUCTOS] productos recibidos en loadSpecificVersion:', products.length, 'productos');
+      console.log('[FRONT][PRODUCTOS] primer producto:', products[0]);
       
       // Actualizar formulario con datos de esa versión
       setFormData({
@@ -259,36 +271,43 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       const mappedProducts = products.map(product => ({
         id: product.id,
         tipo: 'padre',
-        codigo: product.product_code || '',
-        descripcion: product.product_name || '',
-        nota: product.notes || '',
-        cantidad: product.quantity || 0,
-        precio: product.unit_price || 0,
+        codigo: product.codigo || '',
+        descripcion: product.descripcion || '',
+        nota: product.nota || '',
+        cantidad: parseFloat(product.cantidad) || 0,
+        precio: parseFloat(product.precio) || 0, // Convertir string a número
         descuento: (product.descuento || 0) / 100, // Convertir de 1000 a 10%
         componentes: product.componentes ? product.componentes.map(comp => ({
           id: comp.id,
           tipo: 'hijo',
-          codigo: comp.product_code || '',
-          descripcion: comp.product_name || '',
-          nota: comp.notes || '',
-          cantidad: comp.quantity || 0,
-          precio: comp.unit_price || 0,
+          codigo: comp.codigo || '',
+          descripcion: comp.descripcion || '',
+          nota: comp.nota || '',
+          cantidad: parseFloat(comp.cantidad) || 0,
+          precio: parseFloat(comp.precio) || 0, // Convertir string a número
           descuento: (comp.descuento || 0) / 100 // Convertir de 1000 a 10%
         })) : []
       }));
       
+      console.log('[FRONT][PRODUCTOS] productos mapeados en loadSpecificVersion:', mappedProducts.length, 'productos');
+      console.log('[FRONT][PRODUCTOS] primer producto mapeado:', mappedProducts[0]);
+      
       setProductos(mappedProducts);
       
-      // Establecer datos financieros
+      // Establecer datos financieros - usar los mismos campos que en loadQuoteData
       const newFinancialData = {
-        flete: parseFloat(quote.flete) || 0,
-        descuentoValue: parseFloat(quote.descuento_value) || 0,
-        iva: parseFloat(quote.iva) || 0,
-        total: parseFloat(quote.total) || 0
+        flete: quote.flete || 0,
+        descuentoValue: quote.descuento_value || 0,
+        iva: quote.iva || 0,
+        total: quote.total || 0
       };
       
+      console.log('[FRONT][FINANCIERO] Datos financieros calculados en loadSpecificVersion:', newFinancialData);
+      
+      // Actualizar tanto financialData como initialFinancialDataOnce
       setFinancialData(newFinancialData);
       financialDataRef.current = newFinancialData;
+      setInitialFinancialDataOnce(newFinancialData); // Importante: actualizar para ProductForm
       
       setSelectedVersionId(versionId);
       toast.success(`Versión ${quote.version} cargada`);
@@ -378,19 +397,19 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
           espacio: '',
           codigo: product.codigo || '',
           descripcion: product.descripcion || '',
-          cantidad: product.cantidad || 1,
-          precio: product.precio || 0,
+          cantidad: parseFloat(product.cantidad) || 1,
+          precio: parseFloat(product.precio) || 0, // Convertir string a número
           descuento: (parseFloat(product.descuento) || 0) / 100, // Convertir de 1000 a 10%
-          subtotal: product.total || ((product.cantidad || 1) * (product.precio || 0)),
+          subtotal: product.total || ((parseFloat(product.cantidad) || 1) * (parseFloat(product.precio) || 0)),
           nota: product.nota || '',
           componentes: product.componentes ? product.componentes.map(componente => ({
             id: componente.id,
             codigo: componente.codigo || '',
             descripcion: componente.descripcion || '',
-            cantidad: componente.cantidad || 1,
-            precio: componente.precio || 0,
+            cantidad: parseFloat(componente.cantidad) || 1,
+            precio: parseFloat(componente.precio) || 0, // Convertir string a número
             descuento: (parseFloat(componente.descuento) || 0) / 100, // Convertir de 1000 a 10%
-            subtotal: componente.total || ((componente.cantidad || 1) * (componente.precio || 0)),
+            subtotal: componente.total || ((parseFloat(componente.cantidad) || 1) * (parseFloat(componente.precio) || 0)),
             nota: componente.nota || ''
           })) : []
         };
@@ -698,9 +717,35 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       <div className="bg-white rounded-lg shadow-xl w-full max-w-7xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
-          <h2 className="text-xl font-semibold text-gray-900">
-            Editar Cotización #{displayQuoteId}
-          </h2>
+          <div className="flex items-center space-x-4">
+            <h2 className="text-xl font-semibold text-gray-900">
+              Editar Cotización #{displayQuoteId}
+            </h2>
+            {/* Selector de versión */}
+            {versions.length > 1 && (
+              <div className="flex items-center space-x-2">
+                <label className="text-sm font-medium text-gray-700">
+                  Versión:
+                </label>
+                <select
+                  value={selectedVersionId || ''}
+                  onChange={(e) => {
+                    const versionId = parseInt(e.target.value);
+                    if (versionId) {
+                      loadSpecificVersion(versionId);
+                    }
+                  }}
+                  className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500"
+                >
+                  {versions.map((version) => (
+                    <option key={version.id} value={version.id}>
+                      {version.version}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
           <button
             onClick={onClose}
             className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -817,32 +862,6 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
                     </div>
                   </div>
 
-                  {/* Selector de Versiones */}
-                  {versions.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Versión
-                        </label>
-                        <select
-                          value={selectedVersionId || ''}
-                          onChange={(e) => {
-                            const versionId = parseInt(e.target.value);
-                            if (versionId) {
-                              loadSpecificVersion(versionId);
-                            }
-                          }}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
-                        >
-                          {versions.map((v) => (
-                            <option key={v.id} value={v.id}>
-                              {v.version}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Resto del formulario igual que CreateQuoteModal */}
                   {/* Fila 2: Fecha Vencimiento y Unidad de Negocio */}
