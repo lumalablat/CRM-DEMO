@@ -86,7 +86,7 @@ export default function CotizacionesTienda() {
 
   // Estados de filtros
   const [filters, setFilters] = useState({
-    tipoInmueble: '',
+    tipoInmueble: [],
     idCotizacion: '',
     fechaVencimiento: '',
     asesor: [],
@@ -315,8 +315,7 @@ export default function CotizacionesTienda() {
   // Funciones para filtros avanzados
   const handleAdvancedFiltersChange = (newFilters) => {
     setFilters(newFilters);
-    setIsSearching(true);
-    
+
     // Verificar si hay filtros activos
     const hasActiveFilters = Object.values(newFilters).filter(value => {
       if (Array.isArray(value)) return value.length > 0;
@@ -324,13 +323,16 @@ export default function CotizacionesTienda() {
     }).length > 0;
     
     setHasActiveSearch(searchTerm.trim() !== '' || hasActiveFilters);
-    loadCotizaciones(searchTerm, newFilters);
-    loadStats(searchTerm, newFilters);
+    // Cargar sin activar spinner del buscador
+    Promise.all([
+      loadCotizaciones(searchTerm, newFilters),
+      loadStats(searchTerm, newFilters)
+    ]).catch(() => {});
   };
 
   const handleClearAdvancedFilters = () => {
     const clearedFilters = {
-      tipoInmueble: '',
+      tipoInmueble: [],
       idCotizacion: '',
       fechaVencimiento: '',
       asesor: [],
@@ -344,18 +346,22 @@ export default function CotizacionesTienda() {
     };
     setFilters(clearedFilters);
     setHasActiveSearch(searchTerm.trim() !== '');
-    loadCotizaciones(searchTerm, clearedFilters);
-    loadStats(searchTerm, clearedFilters);
+    // Asegurar que el spinner del buscador no quede activo
+    setIsSearching(false);
+    Promise.all([
+      loadCotizaciones(searchTerm, clearedFilters),
+      loadStats(searchTerm, clearedFilters)
+    ]).catch(() => {});
   };
 
   const getActiveFiltersCount = () => {
     let count = 0;
-    if (filters.tipoInmueble && filters.tipoInmueble.toString().trim()) count++;
+    if (filters.tipoInmueble && Array.isArray(filters.tipoInmueble) && filters.tipoInmueble.length > 0) count++;
     if (filters.idCotizacion && filters.idCotizacion.toString().trim()) count++;
     if (filters.fechaVencimiento && filters.fechaVencimiento.toString().trim()) count++;
-    if (filters.asesor && filters.asesor.toString().trim()) count++;
+    if (filters.asesor && Array.isArray(filters.asesor) && filters.asesor.length > 0) count++;
     if (filters.unidadNegocio && filters.unidadNegocio.toString().trim()) count++;
-    if (filters.centroCosto && filters.centroCosto.toString().trim()) count++;
+    if (filters.centroCosto && Array.isArray(filters.centroCosto) && filters.centroCosto.length > 0) count++;
     if (filters.estado && Array.isArray(filters.estado) && filters.estado.length > 0) count++;
     if (filters.dateFrom && filters.dateFrom.toString().trim()) count++;
     if (filters.dateTo && filters.dateTo.toString().trim()) count++;
@@ -876,7 +882,7 @@ export default function CotizacionesTienda() {
                 {cotizaciones.map((cotizacion, index) => (
                   <tr key={`${cotizacion.id}-${index}`} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {cotizacion.id}
+                      {cotizacion.id_original || cotizacion.id}
                     </td>
                     <td className="px-2 py-4 whitespace-nowrap text-center text-sm font-medium w-32">
                       <div className="flex justify-center space-x-1">

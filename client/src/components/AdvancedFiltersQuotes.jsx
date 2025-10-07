@@ -21,6 +21,8 @@ export default function AdvancedFiltersQuotes({
   const [showCentrosCostoDropdown, setShowCentrosCostoDropdown] = useState(false);
   const [centroCostoSearchTerm, setCentroCostoSearchTerm] = useState('');
   const [activePreset, setActivePreset] = useState(null);
+  const [selectedTiposInmueble, setSelectedTiposInmueble] = useState([]);
+  const [showTiposDropdown, setShowTiposDropdown] = useState(false);
 
   // Sincronizar filtros locales con props
   useEffect(() => {
@@ -57,7 +59,18 @@ export default function AdvancedFiltersQuotes({
     } else {
       setSelectedCentrosCosto([]);
     }
-  }, [filters, filterOptions.estados, filterOptions.asesores, filterOptions.centrosCosto]);
+
+    // Inicializar tipos de inmueble seleccionados desde filtros
+    if (filters.tipoInmueble && Array.isArray(filters.tipoInmueble) && filters.tipoInmueble.length > 0) {
+      const tipoNames = filters.tipoInmueble.map(id => {
+        const tipo = filterOptions.tiposInmueble.find(t => t.id === id);
+        return tipo ? tipo.tipo_inmueble : null;
+      }).filter(name => name !== null);
+      setSelectedTiposInmueble(tipoNames);
+    } else {
+      setSelectedTiposInmueble([]);
+    }
+  }, [filters, filterOptions.estados, filterOptions.asesores, filterOptions.centrosCosto, filterOptions.tiposInmueble]);
 
   const handleFilterChange = (key, value) => {
     // Si se cambian las fechas manualmente, desactivar preset
@@ -67,6 +80,42 @@ export default function AdvancedFiltersQuotes({
     
     const newFilters = { ...localFilters, [key]: value };
     setLocalFilters(newFilters);
+  };
+
+  // Funciones para manejo de tipos de inmueble múltiples
+  const handleTipoInmuebleToggle = (tipoName) => {
+    const tipoObj = filterOptions.tiposInmueble.find(tipo => tipo.tipo_inmueble === tipoName);
+    if (!tipoObj) return;
+
+    const newSelectedTipos = selectedTiposInmueble.includes(tipoName)
+      ? selectedTiposInmueble.filter(t => t !== tipoName)
+      : [...selectedTiposInmueble, tipoName];
+
+    setSelectedTiposInmueble(newSelectedTipos);
+
+    const tipoIds = newSelectedTipos.map(name => {
+      const tipo = filterOptions.tiposInmueble.find(t => t.tipo_inmueble === name);
+      return tipo ? tipo.id : null;
+    }).filter(id => id !== null);
+
+    handleFilterChange('tipoInmueble', tipoIds);
+  };
+
+  const handleSelectAllTipos = () => {
+    const allTipoNames = filterOptions.tiposInmueble
+      .filter(tipo => tipo && tipo.tipo_inmueble && typeof tipo.tipo_inmueble === 'string')
+      .map(tipo => tipo.tipo_inmueble);
+    setSelectedTiposInmueble(allTipoNames);
+
+    const allTipoIds = filterOptions.tiposInmueble
+      .filter(tipo => tipo && tipo.id)
+      .map(tipo => tipo.id);
+    handleFilterChange('tipoInmueble', allTipoIds);
+  };
+
+  const handleDeselectAllTipos = () => {
+    setSelectedTiposInmueble([]);
+    handleFilterChange('tipoInmueble', []);
   };
 
   // Funciones para manejo de estados múltiples
@@ -213,13 +262,16 @@ export default function AdvancedFiltersQuotes({
       if (showCentrosCostoDropdown && !event.target.closest('.centros-costo-dropdown-container')) {
         setShowCentrosCostoDropdown(false);
       }
+      if (showTiposDropdown && !event.target.closest('.tipos-dropdown-container')) {
+        setShowTiposDropdown(false);
+      }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [showEstadosDropdown, showAsesoresDropdown, showCentrosCostoDropdown]);
+  }, [showEstadosDropdown, showAsesoresDropdown, showCentrosCostoDropdown, showTiposDropdown]);
 
   const handleApplyFilters = () => {
     onFiltersChange(localFilters);
@@ -227,7 +279,7 @@ export default function AdvancedFiltersQuotes({
 
   const handleClearFilters = () => {
     const clearedFilters = {
-      tipoInmueble: '',
+      tipoInmueble: [],
       fechaVencimiento: '',
       asesor: [],
       unidadNegocio: '',
@@ -245,6 +297,7 @@ export default function AdvancedFiltersQuotes({
     setAsesorSearchTerm('');
     setSelectedCentrosCosto([]);
     setCentroCostoSearchTerm('');
+    setSelectedTiposInmueble([]);
     setActivePreset(null);
     onFiltersChange(clearedFilters);
     onClear();
@@ -252,7 +305,7 @@ export default function AdvancedFiltersQuotes({
 
   const getActiveFiltersCount = () => {
     let count = 0;
-    if (localFilters.tipoInmueble && localFilters.tipoInmueble.trim()) count++;
+    if (localFilters.tipoInmueble && Array.isArray(localFilters.tipoInmueble) && localFilters.tipoInmueble.length > 0) count++;
     if (localFilters.fechaVencimiento && localFilters.fechaVencimiento.trim()) count++;
     if (localFilters.asesor && Array.isArray(localFilters.asesor) && localFilters.asesor.length > 0) count++;
     if (localFilters.unidadNegocio && localFilters.unidadNegocio.trim()) count++;
@@ -374,26 +427,98 @@ export default function AdvancedFiltersQuotes({
 
         {/* Filtros */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Tipo de Inmueble */}
-          <div>
+          {/* Tipo de Inmueble - Selector múltiple */}
+          <div className="tipos-dropdown-container">
             <label className="label">
               <span className="label-text flex items-center">
                 <FiHome className="h-4 w-4 mr-2 text-gray-500" />
                 Tipo de Inmueble
               </span>
             </label>
-            <select
-              value={localFilters.tipoInmueble || ''}
-              onChange={(e) => handleFilterChange('tipoInmueble', e.target.value)}
-              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 min-h-[48px]"
-            >
-              <option value="">Todos los tipos</option>
-              {filterOptions.tiposInmueble.map((tipo) => (
-                <option key={tipo.id} value={tipo.id}>
-                  {tipo.tipo_inmueble}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowTiposDropdown(prev => !prev)}
+                className="w-full px-3 py-2 text-left bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 min-h-[48px] flex items-center justify-between"
+              >
+                <span className="text-sm text-gray-700">
+                  {selectedTiposInmueble.length === 0 
+                    ? 'Seleccionar tipos...' 
+                    : `${selectedTiposInmueble.length} tipo${selectedTiposInmueble.length !== 1 ? 's' : ''} seleccionado${selectedTiposInmueble.length !== 1 ? 's' : ''}`
+                  }
+                </span>
+              <FiChevronDown className={`h-4 w-4 transition-transform ${showTiposDropdown ? 'rotate-180' : ''}`} />
+              </button>
+
+              {/* Dropdown de tipos */}
+              {showTiposDropdown && (
+              <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-hidden">
+                {/* Opciones de seleccionar todo */}
+                <div className="p-2 border-b border-gray-200 bg-gray-50">
+                  <div className="flex space-x-2">
+                    <button
+                      type="button"
+                      onClick={handleSelectAllTipos}
+                      className="px-2 py-1 text-xs bg-lime-100 text-lime-700 rounded hover:bg-lime-200 transition-colors"
+                    >
+                      Seleccionar todos
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeselectAllTipos}
+                      className="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded hover:bg-gray-200 transition-colors"
+                    >
+                      Deseleccionar todos
+                    </button>
+                  </div>
+                </div>
+
+                {/* Lista de tipos */}
+                <div className="max-h-40 overflow-y-auto">
+                  {filterOptions.tiposInmueble.map((tipo) => (
+                    <label
+                      key={tipo.id}
+                      className="flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer transition-colors"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedTiposInmueble.includes(tipo.tipo_inmueble)}
+                        onChange={() => handleTipoInmuebleToggle(tipo.tipo_inmueble)}
+                        className="mr-3 h-4 w-4 text-lime-600 border-gray-300 rounded focus:ring-lime-500"
+                      />
+                      <span className="text-sm text-gray-700">{tipo.tipo_inmueble}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              )}
+            </div>
+
+            {/* Chips de tipos seleccionados */}
+            {selectedTiposInmueble.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {selectedTiposInmueble.slice(0, 3).map((tipo) => (
+                  <span
+                    key={tipo}
+                    className="inline-flex items-center px-2 py-1 text-xs bg-lime-100 text-lime-800 rounded-full"
+                  >
+                    {tipo}
+                    <button
+                      type="button"
+                      onClick={() => handleTipoInmuebleToggle(tipo)}
+                      className="ml-1 h-3 w-3 text-lime-600 hover:text-lime-800"
+                    >
+                      <FiX />
+                    </button>
+                  </span>
+                ))}
+                {selectedTiposInmueble.length > 3 && (
+                  <span className="inline-flex items-center px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded-full">
+                    +{selectedTiposInmueble.length - 3} más
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
 

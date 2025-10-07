@@ -87,6 +87,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
   const [currentVersion, setCurrentVersion] = useState(1);
   const [selectedVersionId, setSelectedVersionId] = useState(null);
   const [originQuoteId, setOriginQuoteId] = useState(null);
+  const [displayQuoteId, setDisplayQuoteId] = useState(quoteId); // ID a mostrar al usuario (siempre el original)
 
   // Estados para el formulario de productos
   const [productos, setProductos] = useState([]);
@@ -224,7 +225,12 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       
       const quote = quoteResponse.data;
       
+      // Establecer el ID original para mostrar
+      const idParaMostrar = quote.id_original || quote.origin_quote || quote.id;
+      setDisplayQuoteId(idParaMostrar);
+      
       // Cargar productos de esa versión
+      console.log('[FRONT][PRODUCTOS] solicitando productos en loadSpecificVersion para versionId:', versionId);
       const productsResponse = await quotesStoreService.getQuoteProducts(versionId);
       const products = productsResponse.data || [];
       
@@ -258,7 +264,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         nota: product.notes || '',
         cantidad: product.quantity || 0,
         precio: product.unit_price || 0,
-        descuento: product.descuento || 0,
+        descuento: (product.descuento || 0) / 100, // Convertir de 1000 a 10%
         componentes: product.componentes ? product.componentes.map(comp => ({
           id: comp.id,
           tipo: 'hijo',
@@ -267,7 +273,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
           nota: comp.notes || '',
           cantidad: comp.quantity || 0,
           precio: comp.unit_price || 0,
-          descuento: comp.descuento || 0
+          descuento: (comp.descuento || 0) / 100 // Convertir de 1000 a 10%
         })) : []
       }));
       
@@ -326,7 +332,13 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         throw new Error('Cotización no encontrada');
       }
       
+      // Establecer el ID a mostrar (siempre el original - versión 1)
+      const idParaMostrar = quote.id_original || quote.origin_quote || quote.id;
+      setDisplayQuoteId(idParaMostrar);
+      console.log('📋 ID Original para mostrar:', idParaMostrar);
+      
       // Cargar productos de la cotización
+      console.log('[FRONT][PRODUCTOS] solicitando productos en loadQuoteData para quoteId:', quoteId);
       const productsResponse = await quotesStoreService.getQuoteProducts(quoteId);
       console.log('🔍 Debug - Respuesta completa de getQuoteProducts:', productsResponse);
       
@@ -368,7 +380,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
           descripcion: product.descripcion || '',
           cantidad: product.cantidad || 1,
           precio: product.precio || 0,
-          descuento: parseFloat(product.descuento) || 0,
+          descuento: (parseFloat(product.descuento) || 0) / 100, // Convertir de 1000 a 10%
           subtotal: product.total || ((product.cantidad || 1) * (product.precio || 0)),
           nota: product.nota || '',
           componentes: product.componentes ? product.componentes.map(componente => ({
@@ -377,7 +389,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
             descripcion: componente.descripcion || '',
             cantidad: componente.cantidad || 1,
             precio: componente.precio || 0,
-            descuento: parseFloat(componente.descuento) || 0,
+            descuento: (parseFloat(componente.descuento) || 0) / 100, // Convertir de 1000 a 10%
             subtotal: componente.total || ((componente.cantidad || 1) * (componente.precio || 0)),
             nota: componente.nota || ''
           })) : []
@@ -687,7 +699,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-900">
-            Editar Cotización #{quoteId}
+            Editar Cotización #{displayQuoteId}
           </h2>
           <button
             onClick={onClose}
@@ -711,7 +723,10 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
             <span>Información del Cliente</span>
           </button>
           <button
-            onClick={() => setActiveTab(2)}
+            onClick={() => {
+              console.log('[FRONT][PRODUCTOS] cambiando a pestaña Productos. quoteId:', quoteId, 'selectedVersionId:', selectedVersionId);
+              setActiveTab(2);
+            }}
             className={`flex-1 px-4 py-3 text-sm font-medium flex items-center justify-center space-x-2 ${
               activeTab === 2
                 ? 'text-lime-600 border-b-2 border-lime-600 bg-lime-50'
@@ -804,66 +819,27 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
 
                   {/* Selector de Versiones */}
                   {versions.length > 0 && (
-                    <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center space-x-2">
-                          <FiFileText className="h-5 w-5 text-blue-600" />
-                          <h3 className="text-sm font-semibold text-blue-900">
-                            Historial de Versiones
-                          </h3>
-                          <span className="px-2 py-1 bg-blue-600 text-white text-xs rounded-full">
-                            {versions.length} versión{versions.length > 1 ? 'es' : ''}
-                          </span>
-                        </div>
-                        <span className="text-xs text-blue-700">
-                          Versión actual: <strong>V{currentVersion}</strong>
-                        </span>
-                      </div>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-sm font-medium text-blue-900 mb-2">
-                            Ver versión:
-                          </label>
-                          <select
-                            value={selectedVersionId || ''}
-                            onChange={(e) => {
-                              const versionId = parseInt(e.target.value);
-                              if (versionId) {
-                                loadSpecificVersion(versionId);
-                              }
-                            }}
-                            className="w-full px-3 py-2 border border-blue-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-                          >
-                            {versions.map((v) => (
-                              <option key={v.id} value={v.id}>
-                                Versión {v.version} 
-                                {v.is_current && ' (Actual)'}
-                                {' - '}
-                                {new Date(v.created_at).toLocaleDateString('es-CO', {
-                                  year: 'numeric',
-                                  month: 'short',
-                                  day: 'numeric',
-                                  hour: '2-digit',
-                                  minute: '2-digit'
-                                })}
-                                {' - '}
-                                ${formatCurrencyColombian(v.total)}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        
-                        <div className="flex items-end">
-                          <div className="text-sm text-blue-700 bg-blue-100 p-3 rounded-md w-full">
-                            <p className="font-medium mb-1">ℹ️ Información:</p>
-                            <p className="text-xs">
-                              • Puedes ver cualquier versión anterior<br />
-                              • Al guardar se creará una nueva versión<br />
-                              • El historial completo se mantiene
-                            </p>
-                          </div>
-                        </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Versión
+                        </label>
+                        <select
+                          value={selectedVersionId || ''}
+                          onChange={(e) => {
+                            const versionId = parseInt(e.target.value);
+                            if (versionId) {
+                              loadSpecificVersion(versionId);
+                            }
+                          }}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
+                        >
+                          {versions.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.version}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   )}

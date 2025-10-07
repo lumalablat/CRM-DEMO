@@ -127,10 +127,15 @@ export const quotesStoreService = {
   // Obtener productos de una cotización
   async getQuoteProducts(quoteId) {
     try {
-      const response = await api.get(`/quotes-store/${quoteId}/products`);
+      console.log('[FRONT][PRODUCTOS] solicitando productos para cotización:', quoteId);
+      const url = `/quotes-store/${quoteId}/products`;
+      const response = await api.get(url);
+      console.log('[FRONT][PRODUCTOS] respuesta axios status:', response.status);
+      console.log('[FRONT][PRODUCTOS] data recibida tipo:', typeof response.data);
+      console.log('[FRONT][PRODUCTOS] payload:', response.data);
       return response.data;
     } catch (error) {
-      console.error('Error obteniendo productos de cotización:', error);
+      console.error('[FRONT][PRODUCTOS] Error obteniendo productos de cotización:', error);
       throw error;
     }
   },

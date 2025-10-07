@@ -391,9 +391,19 @@ export async function convertQuoteToOrder(req, res) {
     
     const orderId = insertResult[0].insertId;
     
-    // Copiar productos de la cotización
+    // NUEVO: Copiar productos desde model_has_products
     const productsQuery = `
-      SELECT * FROM products_quotes WHERE quote_id = ?
+      SELECT 
+        mhp.*,
+        s.espacio as espacio_nombre
+      FROM model_has_products mhp
+      LEFT JOIN spaces s ON s.id = mhp.espacio_id
+      WHERE mhp.model_id = ?
+        AND mhp.model_type = 'quotes'
+        AND mhp.deleted_at IS NULL
+      ORDER BY 
+        CASE WHEN mhp.componente IS NULL THEN 0 ELSE 1 END,
+        mhp.id ASC
     `;
     const products = await connection.query(productsQuery, [quoteId]);
     
@@ -415,16 +425,20 @@ export async function convertQuoteToOrder(req, res) {
       `;
       
       for (const product of products[0]) {
+        // Mapear campos de model_has_products a products_orders_store
+        // Determinar parent_id basado en el campo componente
+        const parentId = product.componente || null;
+        
         await connection.execute(insertProductQuery, [
           orderId,
-          product.parent_id,
-          product.product_code,
-          product.product_name,
-          product.notes,
-          product.quantity,
-          product.unit_price,
-          product.total_price,
-          product.descuento,
+          parentId,                          // parent_id (null para padres, componente para hijos)
+          product.codigo_producto,           // product_code
+          product.descripcion_producto,      // product_name
+          product.observaciones,             // notes
+          product.cantidad,                  // quantity
+          product.precio,                    // unit_price
+          product.cantidad * product.precio, // total_price
+          product.descuento,                 // descuento
           req.user.id,
           req.user.id
         ]);

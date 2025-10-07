@@ -460,7 +460,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) 
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-900">
-            {duplicateData ? `Duplicar Cotización #${duplicateData.id}` : 'Crear Nueva Cotización'}
+            {duplicateData ? `Duplicar Cotización #${duplicateData.id_original || duplicateData.id}` : 'Crear Nueva Cotización'}
           </h2>
           <button
             onClick={onClose}
