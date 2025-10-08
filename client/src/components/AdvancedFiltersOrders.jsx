@@ -376,24 +376,7 @@ export default function AdvancedFiltersOrders({
   };
 
   if (!isVisible) {
-    return (
-      <div className="mb-4">
-        <button
-          onClick={onToggle}
-          className={`btn btn-outline btn-sm flex items-center space-x-2 ${
-            activeFiltersCount > 0 ? 'btn-primary' : ''
-          }`}
-        >
-          <FiFilter className="h-4 w-4" />
-          <span>Filtros Avanzados</span>
-          {activeFiltersCount > 0 && (
-            <span className="badge badge-sm badge-primary ml-1">
-              {activeFiltersCount}
-            </span>
-          )}
-        </button>
-      </div>
-    );
+    return null;
   }
 
   return (

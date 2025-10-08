@@ -119,7 +119,7 @@ function SidebarSection({ title, items, collapsed }) {
   return (
     <div className="mb-8">
       {title && !collapsed && (
-        <h3 className="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
+        <h3 className={`px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3 ${title === 'Proyectos' ? 'mt-6' : ''}`}>
           {title}
         </h3>
       )}
