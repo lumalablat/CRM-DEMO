@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { FiRefreshCw, FiAlertTriangle, FiFileText } from 'react-icons/fi';
 import { useGestionPedidos } from '../hooks/useGestionPedidos';
+import TablaGestionPedidos from '../components/TablaGestionPedidos';
 
 export default function GestionPedidos() {
-  // Estados para filtros
-  const [escalaTiempo, setEscalaTiempo] = useState('');
-  const [periodoAnalisis, setPeriodoAnalisis] = useState('3meses');
-  const [topResultados, setTopResultados] = useState('20');
+  // Estados para filtros con valores predeterminados
+  const [escalaTiempo, setEscalaTiempo] = useState('diaria');
+  const [periodoAnalisis, setPeriodoAnalisis] = useState('1mes');
+  const [topResultados, setTopResultados] = useState('10');
   const [categoria, setCategoria] = useState('TODOS');
   const [linea, setLinea] = useState('TODOS');
 
@@ -241,161 +242,8 @@ export default function GestionPedidos() {
           <h2 className="text-lg font-semibold text-gray-900">Resultados del Análisis</h2>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Código Componente
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Nombre Componente
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Categoría
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Línea
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Existencia Total Inventario
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Unidades Reservadas
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Unidades Disponibles
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  OC/OP en Camino para Stock
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Subtotal Inventario
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Rotación Promedio Último Mes
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Rotación Promedio Últimos 3 Meses
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Rotación Promedio Últimos 6 Meses
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Rotación Promedio Último Año
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Tiempo Mínimo de Inventario
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Cantidad Sugerida de Compra
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Empresa
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
-                  Unidades a Comprar o Producir
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {loading ? (
-                <tr>
-                  <td colSpan="17" className="px-6 py-12 text-center text-gray-500">
-                    <div className="flex justify-center items-center">
-                      <FiRefreshCw className="animate-spin h-6 w-6 mr-2" />
-                      Cargando datos...
-                    </div>
-                  </td>
-                </tr>
-            ) : datos.length === 0 ? (
-                <tr>
-                  <td colSpan="17" className="px-6 py-12 text-center text-gray-500">
-                    <div className="flex flex-col items-center">
-                      <FiFileText className="h-12 w-12 text-gray-400 mb-3" />
-                      <p className="text-lg font-medium">No hay datos para mostrar</p>
-                      <p className="text-sm text-gray-400 mt-1">
-                        Selecciona los filtros deseados y haz clic en "Actualizar" para cargar los datos
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                datos.map((item, index) => (
-                  <tr key={index} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {item.codigoComponente || item.codigo_componente}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {item.nombreComponente || item.nombre_componente}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {item.categoria}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {item.linea}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.existenciaTotalInventario || item.existencia_total}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.unidadesReservadas || item.unidades_reservadas}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.unidadesDisponibles || item.unidades_disponibles}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.ocOpEnCamino || item.oc_op_en_camino}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.subtotalInventario || item.subtotal_inventario}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.rotacion1Mes || item.rotacion_1mes}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.rotacion3Meses || item.rotacion_3meses}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.rotacion6Meses || item.rotacion_6meses}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.rotacion12Meses || item.rotacion_1anio}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.tiempoMinimo || item.tiempo_minimo_inventario}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.cantidadSugerida || item.cantidad_sugerida_compra}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {item.empresa}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-right">
-                      <input
-                        type="number"
-                        value={item.unidadesAComprar || item.unidades_comprar_producir || 0}
-                        className="w-20 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 text-right"
-                        min="0"
-                        onChange={(e) => actualizarCantidadCompra(item.codigoComponente || item.codigo_componente, parseInt(e.target.value) || 0)}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Footer con información adicional */}
-        {datos.length > 0 && (
-          <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-            <div className="flex justify-between items-center text-sm text-gray-600">
-              <span>Total de registros: {datos.length}</span>
-              <span>Última actualización: {new Date().toLocaleString('es-CO')}</span>
-            </div>
-          </div>
-        )}
+        {/* Componente de Tabla Mejorado */}
+        <TablaGestionPedidos datos={datos} loading={loading} />
       </div>
       </div>
     </div>
