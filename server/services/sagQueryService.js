@@ -100,13 +100,19 @@ export class SagQueryService {
     try {
       console.log(`🔍 Consultando componentes para código: "${codigo}"`);
       
-      // Consulta completa con disponibilidad
+      // Consulta completa con disponibilidad, ka_nl_articulo y grupos
       const sqlQuery = `
         SELECT 
+            p.ka_nl_articulo AS ka_nl_articulo_padre,
+            p.ka_ni_grupo AS ka_ni_grupo_padre,
+            h.ka_nl_articulo AS ka_nl_articulo_hijo,
+            h.ka_ni_grupo AS ka_ni_grupo_hijo,
             h.k_sc_codigo_articulo AS codigo_hijo,
             h.sc_detalle_articulo AS detalle_hijo,
             ac.n_cantidad,
             h.n_valor_venta_normal AS valor_venta_hijo,
+            gp.sc_detalle_grupo AS detalle_grupo_padre,
+            gh.sc_detalle_grupo AS detalle_grupo_hijo,
             CASE 
                 WHEN DBA.f_planeador_saldo_art(h.ka_nl_articulo)
                      - DBA.f_planeador_cantidad_reservada(h.ka_nl_articulo, '')
@@ -121,6 +127,10 @@ export class SagQueryService {
             ON p.ka_nl_articulo = ac.ka_nl_articulo
         INNER JOIN articulos h
             ON ac.ka_nl_articulo_componente = h.ka_nl_articulo
+        LEFT JOIN grupos gp
+            ON p.ka_ni_grupo = gp.ka_ni_grupo
+        LEFT JOIN grupos gh
+            ON h.ka_ni_grupo = gh.ka_ni_grupo
         WHERE p.k_sc_codigo_articulo = '${codigo}'
       `;
 
@@ -141,42 +151,27 @@ export class SagQueryService {
   // Método para obtener espacios disponibles
   async getEspacios() {
     try {
-      console.log(`🔍 Consultando espacios disponibles`);
+      console.log(`🔍 Consultando espacios disponibles desde tabla spaces`);
       
-      // Consulta simplificada para probar tablas disponibles
-      const sqlQuery = `
-        SELECT TOP 10 * 
-        FROM INFORMATION_SCHEMA.TABLES 
-        WHERE TABLE_NAME LIKE '%space%' OR TABLE_NAME LIKE '%espacio%'
-      `;
-
-      const soapXml = this.buildSoapXml('consultaSagJson', sqlQuery);
-      const response = await this.sendToSag(soapXml);
+      // Consultar directamente la tabla spaces de la base de datos local
+      const espacios = await query(`
+        SELECT id, espacio 
+        FROM spaces 
+        WHERE (deleted_at IS NULL OR deleted_at = '' OR deleted_at = '0000-00-00 00:00:00')
+        ORDER BY id ASC
+      `);
       
-      if (response.success) {
-        const tables = this.parseJsonResponse(response.responseXml);
-        console.log('📋 Tablas encontradas:', tables);
-        
-        // Por ahora retornar espacios hardcodeados hasta encontrar la tabla correcta
-        return [
-          { espacio: 'SALON' },
-          { espacio: 'COCINA' },
-          { espacio: 'HABITACION' },
-          { espacio: 'BANIO' },
-          { espacio: 'PATIO' }
-        ];
-      } else {
-        throw new Error(response.error || 'Error consultando espacios');
-      }
+      console.log(`✅ Espacios encontrados:`, espacios);
+      return espacios;
     } catch (error) {
       console.error('Error consultando espacios:', error);
       // Retornar espacios por defecto si falla la consulta
       return [
-        { espacio: 'SALON' },
-        { espacio: 'COCINA' },
-        { espacio: 'HABITACION' },
-        { espacio: 'BANIO' },
-        { espacio: 'PATIO' }
+        { id: 1, espacio: 'SALON' },
+        { id: 2, espacio: 'COCINA' },
+        { id: 3, espacio: 'HABITACION' },
+        { id: 4, espacio: 'BANIO' },
+        { id: 5, espacio: 'PATIO' }
       ];
     }
   }

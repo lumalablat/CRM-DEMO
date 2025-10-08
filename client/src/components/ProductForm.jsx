@@ -138,43 +138,41 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Efecto para inicializar valores cuando se pasan valores iniciales
   useEffect(() => {
-    if (!isInitialized.current) {
-      console.log('🔍 useEffect INICIALIZACIÓN - Inicializando ProductForm');
-      console.log('🔍 useEffect INICIALIZACIÓN - initialProducts recibidos:', initialProducts);
-      console.log('🔍 useEffect INICIALIZACIÓN - initialProducts.length:', initialProducts.length);
-      
-      if (initialProducts.length > 0) {
-        console.log('🔍 useEffect INICIALIZACIÓN - Productos iniciales:', initialProducts);
-        const productosConvertidos = convertirProductosAEstructuraEspacios(initialProducts);
-        console.log('🔍 useEffect INICIALIZACIÓN - Productos convertidos:', productosConvertidos);
-        setProductos(productosConvertidos);
-        console.log('🔍 useEffect INICIALIZACIÓN - Estado productos establecido');
-      } else {
-        console.log('🔍 useEffect INICIALIZACIÓN - No hay productos iniciales');
-      }
-      
-      if (initialFinancialData.flete !== undefined) {
-        const fleteValue = initialFinancialData.flete;
-        const fleteFormatted = fleteValue ? parseInt(fleteValue).toLocaleString('es-CO') : '';
-        setFlete(fleteFormatted);
-        fleteRef.current = fleteValue || 0;
-      }
-      
-      isInitialized.current = true;
-      
-      // Enviar datos financieros después de la inicialización
-      setTimeout(() => {
-        if (onFinancialDataChange) {
-          const financialData = {
-            flete: initialFinancialData.flete || 0,
-            descuentoValue: 0,
-            iva: 0,
-            total: 0
-          };
-          onFinancialDataChange(financialData);
-        }
-      }, 100);
+    console.log('🔍 useEffect INICIALIZACIÓN - Inicializando ProductForm');
+    console.log('🔍 useEffect INICIALIZACIÓN - initialProducts recibidos:', initialProducts);
+    console.log('🔍 useEffect INICIALIZACIÓN - initialProducts.length:', initialProducts.length);
+    
+    if (initialProducts.length > 0) {
+      console.log('🔍 useEffect INICIALIZACIÓN - Productos iniciales:', initialProducts);
+      const productosConvertidos = convertirProductosAEstructuraEspacios(initialProducts);
+      console.log('🔍 useEffect INICIALIZACIÓN - Productos convertidos:', productosConvertidos);
+      setProductos(productosConvertidos);
+      console.log('🔍 useEffect INICIALIZACIÓN - Estado productos establecido');
+    } else {
+      console.log('🔍 useEffect INICIALIZACIÓN - No hay productos iniciales');
     }
+    
+    if (initialFinancialData.flete !== undefined) {
+      const fleteValue = initialFinancialData.flete;
+      const fleteFormatted = fleteValue ? parseInt(fleteValue).toLocaleString('es-CO') : '';
+      setFlete(fleteFormatted);
+      fleteRef.current = fleteValue || 0;
+    }
+    
+    isInitialized.current = true;
+    
+    // Enviar datos financieros después de la inicialización
+    setTimeout(() => {
+      if (onFinancialDataChange) {
+        const financialData = {
+          flete: initialFinancialData.flete || 0,
+          descuentoValue: 0,
+          iva: 0,
+          total: 0
+        };
+        onFinancialDataChange(financialData);
+      }
+    }, 100);
   }, [initialProducts, initialFinancialData]);
 
   // Función para buscar códigos de artículos con debounce
@@ -530,10 +528,20 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
 
   // Función para eliminar un producto
   const eliminarProducto = (productoId) => {
-    const nuevosProductos = productos.map(espacio => ({
-      ...espacio,
-      productos: espacio.productos.filter(producto => producto.id !== productoId)
-    })).filter(espacio => espacio.productos.length > 0); // Eliminar espacios vacíos
+    const nuevosProductos = productos.map(espacio => {
+      const productosFiltrados = espacio.productos.filter(producto => producto.id !== productoId);
+      
+      // Actualizar las posiciones de los productos restantes
+      const productosConPosicionesActualizadas = productosFiltrados.map((producto, index) => ({
+        ...producto,
+        posicion: index + 1
+      }));
+      
+      return {
+        ...espacio,
+        productos: productosConPosicionesActualizadas
+      };
+    }).filter(espacio => espacio.productos.length > 0); // Eliminar espacios vacíos
     
     setProductos(nuevosProductos);
     onProductosChange(nuevosProductos);
@@ -646,9 +654,15 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         const [productoMovido] = productosEspacio.splice(indiceActual, 1);
         productosEspacio.splice(nuevoIndice, 0, productoMovido);
         
+        // Actualizar las posiciones de todos los productos en este espacio
+        const productosConPosicionesActualizadas = productosEspacio.map((prod, index) => ({
+          ...prod,
+          posicion: index + 1
+        }));
+        
         return {
           ...espacio,
-          productos: productosEspacio
+          productos: productosConPosicionesActualizadas
         };
       }
       return espacio;
@@ -690,6 +704,11 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
       const precioConDescuento = (parseFloat(productForm.precio) || 0) * (1 - descuentoDecimal);
       const subtotalConDescuento = parseFloat(productForm.cantidad) * precioConDescuento;
       
+      // Obtener el ka_nl_articulo y datos de grupo del padre desde el primer componente
+      const kaNlArticuloPadre = componentesPrevios.length > 0 ? componentesPrevios[0].ka_nl_articulo_padre : null;
+      const kaNiGrupoPadre = componentesPrevios.length > 0 ? componentesPrevios[0].ka_ni_grupo_padre : null;
+      const detalleGrupoPadre = componentesPrevios.length > 0 ? componentesPrevios[0].detalle_grupo_padre : null;
+      
       const productoPadre = {
         id: Date.now(),
         tipo: 'padre',
@@ -701,6 +720,9 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         precio: parseFloat(productForm.precio) || 0,
         descuento: descuentoDecimal,
         subtotal: subtotalConDescuento,
+        ka_nl_articulo: kaNlArticuloPadre,
+        codigo_grupo: kaNiGrupoPadre,
+        grupo: detalleGrupoPadre,
         componentes: []
       };
 
@@ -724,7 +746,10 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
           cantidad: cantidadComponente,
           precio: precioComponente,
           subtotal: subtotalComponente,
-          disponibilidad: disponibilidadFinal
+          disponibilidad: disponibilidadFinal,
+          ka_nl_articulo: componente.ka_nl_articulo_hijo,
+          codigo_grupo: componente.ka_ni_grupo_hijo,
+          grupo: componente.detalle_grupo_hijo
         };
 
         productoPadre.componentes.push(componenteHijo);
@@ -733,8 +758,26 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
       // Agregar producto padre agrupado por espacio
       const nuevosProductos = [...productos];
       
+      // Buscar el espacio seleccionado en la lista de espacios disponibles
+      const espacioSeleccionado = espacios.find(esp => esp.espacio === productForm.espacio);
+      if (!espacioSeleccionado) {
+        toast.error('Espacio no encontrado');
+        return;
+      }
+      
       // Buscar si ya existe un espacio para este producto
       const espacioExistente = nuevosProductos.find(espacio => espacio.espacio === productForm.espacio);
+      
+      // Calcular la siguiente posición disponible en este espacio
+      let siguientePosicion = 1;
+      if (espacioExistente && espacioExistente.productos && espacioExistente.productos.length > 0) {
+        // Encontrar la posición más alta en este espacio y agregar 1
+        const maxPosicion = Math.max(...espacioExistente.productos.map(p => p.posicion || 0));
+        siguientePosicion = maxPosicion + 1;
+      }
+      
+      // Asignar la posición al producto padre
+      productoPadre.posicion = siguientePosicion;
       
       if (espacioExistente) {
         // Si el espacio existe, agregar el producto a su array
@@ -743,7 +786,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
         // Si el espacio no existe, crear un nuevo espacio
         const nuevoEspacio = {
           espacio: productForm.espacio,
-          espacio_id: Date.now(),
+          espacio_id: espacioSeleccionado.id,
           espacio_nombre: productForm.espacio,
           productos: [productoPadre]
         };
@@ -802,7 +845,7 @@ const ProductForm = ({ espacios, onProductosChange, onFinancialDataChange, initi
             >
               <option value="">Seleccionar...</option>
               {espacios.map((espacio) => (
-                <option key={espacio.espacio} value={espacio.espacio}>
+                <option key={espacio.id} value={espacio.espacio}>
                   {espacio.espacio}
                 </option>
               ))}

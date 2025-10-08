@@ -414,6 +414,40 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) 
       setLoading(true);
       
       // Preparar datos para envío
+      // Transformar productos de estructura agrupada por espacios a array plano
+      const productosPlanos = productos.reduce((acc, espacio) => {
+        const productosDelEspacio = espacio.productos.map(producto => ({
+          // Campos principales del producto
+          codigo: producto.codigo,
+          descripcion: producto.descripcion,
+          cantidad: parseFloat(producto.cantidad) || 1,
+          precio: parseFloat(producto.precio) || 0,
+          descuento: parseFloat(producto.descuento) || 0,
+          nota: producto.nota || '',
+          posicion: producto.posicion || 1,
+          
+          // Campos específicos para model_has_products
+          espacio_id: espacio.espacio_id, // spaces.id del espacio seleccionado
+          ka_nl_articulo: producto.ka_nl_articulo, // ka_nl_articulo del SAG
+          codigo_grupo: producto.codigo_grupo, // ka_ni_grupo del SAG
+          grupo: producto.grupo, // sc_detalle_grupo del SAG
+          
+          // Componentes (hijos)
+          componentes: producto.componentes ? producto.componentes.map(componente => ({
+            codigo: componente.codigo,
+            descripcion: componente.descripcion,
+            cantidad: parseFloat(componente.cantidad) || 1,
+            precio: parseFloat(componente.precio) || 0,
+            descuento: parseFloat(componente.descuento) || 0,
+            nota: componente.nota || '',
+            ka_nl_articulo: componente.ka_nl_articulo, // ka_nl_articulo del hijo
+            codigo_grupo: componente.codigo_grupo, // ka_ni_grupo del hijo
+            grupo: componente.grupo // sc_detalle_grupo del hijo
+          })) : []
+        }));
+        return [...acc, ...productosDelEspacio];
+      }, []);
+
       const quoteData = {
         client_id: parseInt(formData.client_id),
         fecha_vencimiento: formData.fecha_vencimiento,
@@ -428,14 +462,15 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) 
         tipo_inmueble: parseInt(formData.tipo_inmueble),
         // estado se maneja en el backend
         converted_to_order: 0,
-        products: productos, // Incluir productos en la cotización
-        // Campos financieros
-        descuento: financialData.descuentoValue,
+        products: productosPlanos, // Incluir productos en formato plano
+        // Campos financieros - el backend calcula el descuento automáticamente desde los productos
+        // descuento: financialData.descuentoValue, // Comentado porque el backend lo calcula
         financialData: financialData // Incluir todos los datos financieros
       };
 
       console.log('🔍 Debug Frontend - Datos a enviar:', JSON.stringify(quoteData, null, 2));
-      console.log('🔍 Debug Frontend - Productos:', productos);
+      console.log('🔍 Debug Frontend - Productos originales:', productos);
+      console.log('🔍 Debug Frontend - Productos planos:', productosPlanos);
 
       await quotesStoreService.createQuote(quoteData);
       onSuccess();
