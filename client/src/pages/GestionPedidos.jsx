@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FiRefreshCw, FiAlertTriangle, FiFileText } from 'react-icons/fi';
+import { useGestionPedidos } from '../hooks/useGestionPedidos';
 
 export default function GestionPedidos() {
   // Estados para filtros
@@ -9,9 +10,8 @@ export default function GestionPedidos() {
   const [categoria, setCategoria] = useState('TODOS');
   const [linea, setLinea] = useState('TODOS');
 
-  // Estado para datos de la tabla
-  const [datosTabla, setDatosTabla] = useState([]);
-  const [loading, setLoading] = useState(false);
+  // Hook de gestión de pedidos (estado + lógica)
+  const { loading, datos, error, actualizarTablero, actualizarAlertas, generarPreorden, actualizarCantidadCompra } = useGestionPedidos();
 
   // Handlers para filtros (no necesario para radio buttons)
 
@@ -41,25 +41,31 @@ export default function GestionPedidos() {
   };
 
   // Handlers para botones
-  const handleActualizar = () => {
+  const handleActualizar = async () => {
     if (!validateFilters()) return;
-    console.log('Actualizar clicked');
-    console.log('Filtros:', { escalaTiempo, periodoAnalisis, topResultados, categoria, linea });
-    // Función actualizarTablero1() se implementará después
+    await actualizarTablero({
+      escalaSeleccionada: escalaTiempo,
+      periodoSeleccionado: periodoAnalisis,
+      topSeleccionado: topResultados,
+      categoria,
+      linea,
+    });
   };
 
-  const handleAlertas = () => {
+  const handleAlertas = async () => {
     if (!validateFilters()) return;
-    console.log('Alertas clicked');
-    console.log('Filtros:', { escalaTiempo, periodoAnalisis, topResultados, categoria, linea });
-    // Función actualizarTableroAlertas1() se implementará después
+    await actualizarAlertas({
+      escalaSeleccionada: escalaTiempo,
+      periodoSeleccionado: periodoAnalisis,
+      topSeleccionado: topResultados,
+      categoria,
+      linea,
+    });
   };
 
-  const handleGenerarOrden = () => {
+  const handleGenerarOrden = async () => {
     if (!validateFilters()) return;
-    console.log('Generar Orden clicked');
-    console.log('Filtros:', { escalaTiempo, periodoAnalisis, topResultados, categoria, linea });
-    // Función generarPreordenT1() se implementará después
+    await generarPreorden();
   };
 
   return (
@@ -302,7 +308,7 @@ export default function GestionPedidos() {
                     </div>
                   </td>
                 </tr>
-              ) : datosTabla.length === 0 ? (
+            ) : datos.length === 0 ? (
                 <tr>
                   <td colSpan="17" className="px-6 py-12 text-center text-gray-500">
                     <div className="flex flex-col items-center">
@@ -315,13 +321,13 @@ export default function GestionPedidos() {
                   </td>
                 </tr>
               ) : (
-                datosTabla.map((item, index) => (
+                datos.map((item, index) => (
                   <tr key={index} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {item.codigo_componente}
+                      {item.codigoComponente || item.codigo_componente}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {item.nombre_componente}
+                      {item.nombreComponente || item.nombre_componente}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {item.categoria}
@@ -330,37 +336,37 @@ export default function GestionPedidos() {
                       {item.linea}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.existencia_total}
+                      {item.existenciaTotalInventario || item.existencia_total}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.unidades_reservadas}
+                      {item.unidadesReservadas || item.unidades_reservadas}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.unidades_disponibles}
+                      {item.unidadesDisponibles || item.unidades_disponibles}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.oc_op_en_camino}
+                      {item.ocOpEnCamino || item.oc_op_en_camino}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.subtotal_inventario}
+                      {item.subtotalInventario || item.subtotal_inventario}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.rotacion_1mes}
+                      {item.rotacion1Mes || item.rotacion_1mes}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.rotacion_3meses}
+                      {item.rotacion3Meses || item.rotacion_3meses}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.rotacion_6meses}
+                      {item.rotacion6Meses || item.rotacion_6meses}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.rotacion_1anio}
+                      {item.rotacion12Meses || item.rotacion_1anio}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.tiempo_minimo_inventario}
+                      {item.tiempoMinimo || item.tiempo_minimo_inventario}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                      {item.cantidad_sugerida_compra}
+                      {item.cantidadSugerida || item.cantidad_sugerida_compra}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {item.empresa}
@@ -368,9 +374,10 @@ export default function GestionPedidos() {
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right">
                       <input
                         type="number"
-                        defaultValue={item.unidades_comprar_producir || 0}
+                        value={item.unidadesAComprar || item.unidades_comprar_producir || 0}
                         className="w-20 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 text-right"
                         min="0"
+                        onChange={(e) => actualizarCantidadCompra(item.codigoComponente || item.codigo_componente, parseInt(e.target.value) || 0)}
                       />
                     </td>
                   </tr>
@@ -381,10 +388,10 @@ export default function GestionPedidos() {
         </div>
 
         {/* Footer con información adicional */}
-        {datosTabla.length > 0 && (
+        {datos.length > 0 && (
           <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
             <div className="flex justify-between items-center text-sm text-gray-600">
-              <span>Total de registros: {datosTabla.length}</span>
+              <span>Total de registros: {datos.length}</span>
               <span>Última actualización: {new Date().toLocaleString('es-CO')}</span>
             </div>
           </div>
