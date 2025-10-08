@@ -97,6 +97,7 @@ export async function getReceipts(req, res) {
       SELECT 
         cash_receipts.*,
         clients.nombre as cliente_nombre,
+        clients.email as cliente_email,
         users.full_name as creado_por_nombre,
         orders.consecutivo as pedido_consecutivo,
         cash_receipts_status.estado as estado_nombre
@@ -371,7 +372,15 @@ export async function getReceipt(req, res) {
 // Crear nuevo recibo de caja
 export async function createReceipt(req, res) {
   try {
-    const { order_id, total, observaciones } = req.body;
+    const { 
+      order_id, 
+      total, 
+      observaciones,
+      tipo_transaccion,
+      entidad_origen,
+      nro_transaccion,
+      valor
+    } = req.body;
     const userId = req.user.id;
 
     // Validaciones
@@ -382,18 +391,43 @@ export async function createReceipt(req, res) {
       });
     }
 
-    if (!total || parseFloat(total) <= 0) {
+    if (!tipo_transaccion) {
       return res.status(400).json({
         success: false,
-        message: 'El monto debe ser mayor a 0'
+        message: 'El tipo de transacción es requerido'
       });
     }
 
+    if (!entidad_origen) {
+      return res.status(400).json({
+        success: false,
+        message: 'La entidad origen es requerida'
+      });
+    }
+
+    if (!nro_transaccion || !nro_transaccion.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'El número de transacción es requerido'
+      });
+    }
+
+    if (!valor || parseFloat(valor) <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'El valor debe ser mayor a 0'
+      });
+    }
+
+    // El total del recibo es igual al valor de la transacción
+    const totalRecibo = parseFloat(valor);
+
     // Obtener datos del pedido
     const orderQuery = `
-      SELECT id, consecutivo, unidad_negocio, total
-      FROM orders
-      WHERE id = ?
+      SELECT o.id, o.consecutivo, o.unidad_negocio, o.total, o.client_id, c.nombre as cliente_nombre, c.email as cliente_email
+      FROM orders o
+      LEFT JOIN clients c ON c.id = o.client_id
+      WHERE o.id = ?
     `;
     const orders = await query(orderQuery, [order_id]);
 
@@ -415,40 +449,74 @@ export async function createReceipt(req, res) {
     const consecutivoResult = await query(consecutivoQuery);
     const consecutivo = `RC-${String(consecutivoResult[0].siguiente).padStart(6, '0')}`;
 
-    // Insertar recibo
-    const insertQuery = `
+    // Determinar recibo_caja basado en unidad_negocio
+    const recibo_caja = order.unidad_negocio === 'F' ? 'T' : (order.unidad_negocio === 'L' ? 'L' : null);
+
+    // Insertar recibo en cash_receipts
+    const insertReceiptQuery = `
       INSERT INTO cash_receipts (
         consecutivo,
+        unidad_negocio,
+        recibo_caja,
         order_id,
         created_by,
-        unidad_negocio,
-        total,
-        detalles,
+        created_at,
+        updated_by,
+        updated_at,
+        deleted_at,
         estado,
-        sended_to_sag,
-        created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
+        detalles,
+        total,
+        sended_to_sag
+      ) VALUES (?, ?, ?, ?, ?, NOW(), ?, NOW(), NULL, ?, ?, ?, ?)
     `;
 
-    const result = await query(insertQuery, [
+    const receiptResult = await query(insertReceiptQuery, [
       consecutivo,
+      order.unidad_negocio,
+      recibo_caja,
       order_id,
       userId,
-      order.unidad_negocio,
-      parseFloat(total),
+      userId,
+      1, // Estado: 1 = Nuevo/Activo
       observaciones || null,
-      1, // Estado: 1 = Nuevo
+      totalRecibo,
       0  // No enviado a SAG
+    ]);
+
+    const receiptId = receiptResult.insertId;
+
+    // Insertar transacción en cash_transactions
+    const insertTransactionQuery = `
+      INSERT INTO cash_transactions (
+        cash_receipt_id,
+        medio_pago,
+        entidad,
+        transaccion,
+        valor,
+        created_at,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+    `;
+
+    await query(insertTransactionQuery, [
+      receiptId,
+      parseInt(tipo_transaccion),
+      parseInt(entidad_origen),
+      nro_transaccion.trim(),
+      totalRecibo
     ]);
 
     res.status(201).json({
       success: true,
       message: 'Recibo de caja creado exitosamente',
       data: {
-        id: result.insertId,
+        id: receiptId,
         consecutivo,
         order_id,
-        total: parseFloat(total)
+        total: totalRecibo,
+        cliente_nombre: order.cliente_nombre,
+        cliente_email: order.cliente_email
       }
     });
 
@@ -457,6 +525,60 @@ export async function createReceipt(req, res) {
     res.status(500).json({
       success: false,
       message: 'Error creando recibo de caja',
+      error: error.message
+    });
+  }
+}
+
+// Obtener tipos de transacción
+export async function getTiposTransaccion(req, res) {
+  try {
+    const tiposQuery = `
+      SELECT id, nombre, banco, id_sag, codigo_sag
+      FROM tipo_transaccion
+      WHERE deleted_at IS NULL
+      ORDER BY nombre ASC
+    `;
+    
+    const tipos = await query(tiposQuery);
+    
+    res.json({
+      success: true,
+      data: tipos
+    });
+    
+  } catch (error) {
+    console.error('Error obteniendo tipos de transacción:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo tipos de transacción',
+      error: error.message
+    });
+  }
+}
+
+// Obtener entidades origen
+export async function getEntidadesOrigen(req, res) {
+  try {
+    const entidadesQuery = `
+      SELECT id, nombre
+      FROM entidad_origen
+      WHERE deleted_at IS NULL
+      ORDER BY nombre ASC
+    `;
+    
+    const entidades = await query(entidadesQuery);
+    
+    res.json({
+      success: true,
+      data: entidades
+    });
+    
+  } catch (error) {
+    console.error('Error obteniendo entidades origen:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error obteniendo entidades origen',
       error: error.message
     });
   }

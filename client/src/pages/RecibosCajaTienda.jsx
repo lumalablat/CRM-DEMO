@@ -13,7 +13,9 @@ import {
   FiX,
   FiChevronLeft,
   FiChevronRight,
-  FiFileText
+  FiFileText,
+  FiEdit3,
+  FiSend
 } from 'react-icons/fi';
 
 // Componente para números animados
@@ -520,7 +522,10 @@ export default function RecibosCajaTienda() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     No. Recibo
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
+                    Acciones
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-48">
                     Cliente
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -552,8 +557,34 @@ export default function RecibosCajaTienda() {
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                       {recibo.consecutivo || `#${recibo.id}`}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {recibo.cliente_nombre || '-'}
+                    <td className="px-2 py-4 whitespace-nowrap text-center text-sm font-medium w-24">
+                      <div className="flex justify-center space-x-1">
+                        <button
+                          onClick={() => toast.info('Función de editar en desarrollo')}
+                          className="p-2 text-green-700 hover:bg-green-100 rounded-md transition-all duration-200 group relative"
+                          title="Editar recibo"
+                        >
+                          <FiEdit3 className="h-4 w-4" />
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                            Editar
+                          </div>
+                        </button>
+                        <button
+                          onClick={() => toast.info('Función de enviar a SAG en desarrollo')}
+                          className="p-2 text-purple-700 hover:bg-purple-100 rounded-md transition-all duration-200 group relative"
+                          title="Enviar a SAG"
+                        >
+                          <FiSend className="h-4 w-4" />
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
+                            Enviar a SAG
+                          </div>
+                        </button>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-sm text-gray-900 w-48">
+                      <div className="break-words">
+                        {recibo.cliente_nombre || '-'}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
                       {formatCurrency(recibo.total)}

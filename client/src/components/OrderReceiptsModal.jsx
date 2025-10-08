@@ -7,14 +7,22 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
   const [receipts, setReceipts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [tiposTransaccion, setTiposTransaccion] = useState([]);
+  const [entidadesOrigen, setEntidadesOrigen] = useState([]);
+  const [clienteInfo, setClienteInfo] = useState({ nombre: '', email: '' });
   const [newReceipt, setNewReceipt] = useState({
-    monto: '',
+    tipo_transaccion: '',
+    entidad_origen: '',
+    nro_transaccion: '',
+    valor: '',
     observaciones: ''
   });
 
   useEffect(() => {
     if (isOpen && orderId) {
       loadReceipts();
+      loadTiposTransaccion();
+      loadEntidadesOrigen();
     }
   }, [isOpen, orderId]);
 
@@ -27,7 +35,16 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
       });
       
       if (response.success && response.data) {
-        setReceipts(response.data.receipts || []);
+        const receiptsData = response.data || [];
+        setReceipts(receiptsData);
+        
+        // Extraer información del cliente del primer recibo
+        if (receiptsData.length > 0) {
+          setClienteInfo({
+            nombre: receiptsData[0].cliente_nombre || '',
+            email: receiptsData[0].cliente_email || ''
+          });
+        }
       }
     } catch (error) {
       console.error('Error cargando recibos:', error);
@@ -37,11 +54,51 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
     }
   };
 
+  const loadTiposTransaccion = async () => {
+    try {
+      const response = await cashReceiptsStoreService.getTiposTransaccion();
+      if (response.success && response.data) {
+        setTiposTransaccion(response.data);
+      }
+    } catch (error) {
+      console.error('Error cargando tipos de transacción:', error);
+      toast.error('Error al cargar tipos de transacción');
+    }
+  };
+
+  const loadEntidadesOrigen = async () => {
+    try {
+      const response = await cashReceiptsStoreService.getEntidadesOrigen();
+      if (response.success && response.data) {
+        setEntidadesOrigen(response.data);
+      }
+    } catch (error) {
+      console.error('Error cargando entidades origen:', error);
+      toast.error('Error al cargar entidades origen');
+    }
+  };
+
   const handleCreateReceipt = async (e) => {
     e.preventDefault();
     
-    if (!newReceipt.monto || parseFloat(newReceipt.monto) <= 0) {
-      toast.error('El monto debe ser mayor a 0');
+    // Validaciones
+    if (!newReceipt.tipo_transaccion) {
+      toast.error('Debe seleccionar un tipo de transacción');
+      return;
+    }
+
+    if (!newReceipt.entidad_origen) {
+      toast.error('Debe seleccionar una entidad origen');
+      return;
+    }
+
+    if (!newReceipt.nro_transaccion || !newReceipt.nro_transaccion.trim()) {
+      toast.error('Debe ingresar el número de transacción');
+      return;
+    }
+
+    if (!newReceipt.valor || parseFloat(newReceipt.valor) <= 0) {
+      toast.error('El valor debe ser mayor a 0');
       return;
     }
 
@@ -49,19 +106,29 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
       setLoading(true);
       const response = await cashReceiptsStoreService.createReceipt({
         order_id: orderId,
-        total: parseFloat(newReceipt.monto),
-        observaciones: newReceipt.observaciones
+        tipo_transaccion: parseInt(newReceipt.tipo_transaccion),
+        entidad_origen: parseInt(newReceipt.entidad_origen),
+        nro_transaccion: newReceipt.nro_transaccion.trim(),
+        valor: parseFloat(newReceipt.valor),
+        observaciones: newReceipt.observaciones || null
       });
 
       if (response.success) {
         toast.success('Recibo de caja creado exitosamente');
-        setNewReceipt({ monto: '', observaciones: '' });
+        setNewReceipt({
+          tipo_transaccion: '',
+          entidad_origen: '',
+          nro_transaccion: '',
+          valor: '',
+          observaciones: ''
+        });
         setShowCreateForm(false);
         loadReceipts();
       }
     } catch (error) {
       console.error('Error creando recibo:', error);
-      toast.error('Error al crear recibo de caja');
+      const errorMessage = error.response?.data?.message || 'Error al crear recibo de caja';
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -123,7 +190,15 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
               <h2 className="text-xl font-semibold text-gray-900">
                 Recibos de Caja - Pedido {orderConsecutivo || `#${orderId}`}
               </h2>
-              <p className="text-sm text-gray-600">Valor total del pedido: {formatCurrency(orderTotal)}</p>
+              <div className="text-sm text-gray-600 space-y-1">
+                <p>Valor total del pedido: {formatCurrency(orderTotal)}</p>
+                {clienteInfo.nombre && (
+                  <p><span className="font-medium">Cliente:</span> {clienteInfo.nombre}</p>
+                )}
+                {clienteInfo.email && (
+                  <p><span className="font-medium">Correo:</span> {clienteInfo.email}</p>
+                )}
+              </div>
             </div>
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
@@ -172,12 +247,61 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Monto *
+                      Tipo Transacción *
+                    </label>
+                    <select
+                      value={newReceipt.tipo_transaccion}
+                      onChange={(e) => setNewReceipt({ ...newReceipt, tipo_transaccion: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                      required
+                    >
+                      <option value="">Seleccionar...</option>
+                      {tiposTransaccion.map((tipo) => (
+                        <option key={tipo.id} value={tipo.id}>
+                          {tipo.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Entidad Origen *
+                    </label>
+                    <select
+                      value={newReceipt.entidad_origen}
+                      onChange={(e) => setNewReceipt({ ...newReceipt, entidad_origen: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                      required
+                    >
+                      <option value="">Seleccionar...</option>
+                      {entidadesOrigen.map((entidad) => (
+                        <option key={entidad.id} value={entidad.id}>
+                          {entidad.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Nro Transacción *
+                    </label>
+                    <input
+                      type="text"
+                      value={newReceipt.nro_transaccion}
+                      onChange={(e) => setNewReceipt({ ...newReceipt, nro_transaccion: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                      placeholder="Número de transacción"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Valor *
                     </label>
                     <input
                       type="number"
-                      value={newReceipt.monto}
-                      onChange={(e) => setNewReceipt({ ...newReceipt, monto: e.target.value })}
+                      value={newReceipt.valor}
+                      onChange={(e) => setNewReceipt({ ...newReceipt, valor: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
                       placeholder="0.00"
                       required
@@ -185,7 +309,7 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
                       step="0.01"
                     />
                   </div>
-                  <div>
+                  <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Observaciones
                     </label>
@@ -203,7 +327,13 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
                     type="button"
                     onClick={() => {
                       setShowCreateForm(false);
-                      setNewReceipt({ monto: '', observaciones: '' });
+                      setNewReceipt({
+                        tipo_transaccion: '',
+                        entidad_origen: '',
+                        nro_transaccion: '',
+                        valor: '',
+                        observaciones: ''
+                      });
                     }}
                     className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
                   >

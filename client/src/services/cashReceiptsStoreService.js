@@ -49,6 +49,26 @@ export const cashReceiptsStoreService = {
       console.error('Error obteniendo recibo:', error);
       throw error;
     }
+  },
+
+  async getTiposTransaccion() {
+    try {
+      const response = await api.get('/receipts-store/tipos-transaccion');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo tipos de transacción:', error);
+      throw error;
+    }
+  },
+
+  async getEntidadesOrigen() {
+    try {
+      const response = await api.get('/receipts-store/entidades-origen');
+      return response.data;
+    } catch (error) {
+      console.error('Error obteniendo entidades origen:', error);
+      throw error;
+    }
   }
 };
 
