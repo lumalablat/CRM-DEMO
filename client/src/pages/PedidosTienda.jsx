@@ -11,13 +11,12 @@ import {
   FiX,
   FiClock,
   FiCheckCircle,
-  FiTruck,
   FiXCircle,
-  FiEye,
   FiDownload,
   FiMail,
   FiSend,
-  FiEdit3
+  FiEdit3,
+  FiFilter
 } from 'react-icons/fi';
 
 // Componente para números animados
@@ -382,15 +381,6 @@ export default function PedidosTienda() {
 
   return (
     <div className="fade-in">
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold text-[#00312D] mb-2">Pedidos Tienda</h1>
-            <p className="text-gray-600 text-lg">Gestión y administración de pedidos de tienda</p>
-          </div>
-        </div>
-      </div>
 
       {/* Estadísticas */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -507,52 +497,60 @@ export default function PedidosTienda() {
         </div>
       </div>
 
-      {/* Advanced Filters */}
-      <AdvancedFiltersOrders
-        filters={filters}
-        onFiltersChange={handleAdvancedFiltersChange}
-        isVisible={showAdvancedFilters}
-        onToggle={() => setShowAdvancedFilters(!showAdvancedFilters)}
-        onClear={handleClearAdvancedFilters}
-        activeFiltersCount={getActiveFiltersCount()}
-        filterOptions={filterOptions}
-      />
-
       {/* Buscador */}
-      <div className="bg-white shadow rounded-lg p-6 mb-8">
-        <h3 className="text-lg font-medium text-gray-900 mb-4">Buscar Pedidos</h3>
-        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
+      <div className="bg-white shadow rounded-lg p-4 mb-6">
+        <form onSubmit={handleSearch} className="flex gap-4">
           <div className="flex-1">
             <div className="relative">
-              <FiSearch className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <FiSearch className="h-5 w-5 text-gray-400" />
+              </div>
               <input
                 type="text"
+                className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-[#CCFF26] focus:border-[#CCFF26] sm:text-sm"
                 placeholder="Buscar por No. Pedido, cliente, asesor, unidad de negocio, centro de costo, estado..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-12 pr-12 py-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-[#CCFF26] focus:border-transparent"
+                disabled={isSearching}
               />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={handleClearSearch}
-                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  <FiX className="h-5 w-5" />
-                </button>
-              )}
             </div>
           </div>
-          <div className="flex gap-2">
+          <button
+            type="submit"
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-gray-900 bg-[#CCFF26] hover:bg-[#b8e620] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#CCFF26] disabled:opacity-50"
+            disabled={isSearching}
+          >
+            <FiSearch className="h-4 w-4 mr-2" />
+            Buscar
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            className={`inline-flex items-center px-4 py-2 border rounded-md shadow-sm text-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#CCFF26] ${
+              showAdvancedFilters
+                ? 'border-[#CCFF26] text-gray-900 bg-lime-50'
+                : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
+            }`}
+          >
+            <FiFilter className="h-4 w-4 mr-2" />
+            Filtros
+            {getActiveFiltersCount() > 0 && (
+              <span className="ml-2 inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-black bg-[#CCFF26] rounded-full">
+                {getActiveFiltersCount()}
+              </span>
+            )}
+          </button>
+          {searchTerm && (
             <button
-              type="submit"
-              className="bg-[#CCFF26] text-[#1D1D1B] px-6 py-3 rounded-md hover:bg-[#B8E626] transition-colors font-medium flex items-center"
+              type="button"
+              onClick={handleClearSearch}
+              className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
               disabled={isSearching}
             >
-              <FiSearch className="h-4 w-4 mr-2" />
-              Buscar
+              <FiX className="h-4 w-4 mr-2" />
+              Limpiar
             </button>
-          </div>
+          )}
         </form>
         
         {/* Indicador de resultados de búsqueda */}
@@ -577,6 +575,17 @@ export default function PedidosTienda() {
           </div>
         )}
       </div>
+
+      {/* Filtros Avanzados */}
+      <AdvancedFiltersOrders
+        filters={filters}
+        onFiltersChange={handleAdvancedFiltersChange}
+        isVisible={showAdvancedFilters}
+        onToggle={() => setShowAdvancedFilters(!showAdvancedFilters)}
+        onClear={handleClearAdvancedFilters}
+        activeFiltersCount={getActiveFiltersCount()}
+        filterOptions={filterOptions}
+      />
 
       {/* Tabla de Pedidos */}
       <div className="bg-white shadow overflow-hidden sm:rounded-md">
