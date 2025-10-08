@@ -242,9 +242,9 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
       // Cargar productos de esa versión
       console.log('[FRONT][PRODUCTOS] solicitando productos en loadSpecificVersion para versionId:', versionId);
       const productsResponse = await quotesStoreService.getQuoteProducts(versionId);
-      const products = productsResponse.data || [];
-      console.log('[FRONT][PRODUCTOS] productos recibidos en loadSpecificVersion:', products.length, 'productos');
-      console.log('[FRONT][PRODUCTOS] primer producto:', products[0]);
+      const espacios = productsResponse.data || [];
+      console.log('[FRONT][PRODUCTOS] espacios recibidos en loadSpecificVersion:', espacios.length, 'espacios');
+      console.log('[FRONT][PRODUCTOS] primer espacio:', espacios[0]);
       
       // Actualizar formulario con datos de esa versión
       setFormData({
@@ -267,32 +267,45 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
         setClientSearch(quote.cliente_nombre);
       }
       
-      // Mapear productos
-      const mappedProducts = products.map(product => ({
-        id: product.id,
-        tipo: 'padre',
-        codigo: product.codigo || '',
-        descripcion: product.descripcion || '',
-        nota: product.nota || '',
-        cantidad: parseFloat(product.cantidad) || 0,
-        precio: parseFloat(product.precio) || 0, // Convertir string a número
-        descuento: (product.descuento || 0) / 100, // Convertir de 1000 a 10%
-        componentes: product.componentes ? product.componentes.map(comp => ({
-          id: comp.id,
-          tipo: 'hijo',
-          codigo: comp.codigo || '',
-          descripcion: comp.descripcion || '',
-          nota: comp.nota || '',
-          cantidad: parseFloat(comp.cantidad) || 0,
-          precio: parseFloat(comp.precio) || 0, // Convertir string a número
-          descuento: (comp.descuento || 0) / 100 // Convertir de 1000 a 10%
-        })) : []
+      // Mapear espacios con productos - el backend ya devuelve la estructura agrupada
+      const mappedProductsBySpace = espacios.map(espacio => ({
+        espacio: espacio.espacio_nombre || 'Sin espacio',
+        espacio_id: espacio.espacio_id || Date.now() + Math.random(),
+        espacio_nombre: espacio.espacio_nombre || 'Sin espacio',
+        productos: espacio.productos.map(product => ({
+          id: product.id,
+          tipo: 'padre',
+          codigo: product.codigo || '',
+          descripcion: product.descripcion || '',
+          nota: product.nota || '',
+          cantidad: parseFloat(product.cantidad) || 0,
+          precio: parseFloat(product.precio) || 0,
+          descuento: parseFloat(product.descuento) / 100, // Ya viene como porcentaje, dividir por 100
+          posicion: product.posicion || 1,
+          espacio_id: espacio.espacio_id,
+          ka_nl_articulo: product.ka_nl_articulo,
+          codigo_grupo: product.codigo_grupo,
+          grupo: product.grupo,
+          componentes: product.componentes ? product.componentes.map(comp => ({
+            id: comp.id,
+            tipo: 'hijo',
+            codigo: comp.codigo || '',
+            descripcion: comp.descripcion || '',
+            nota: comp.nota || '',
+            cantidad: parseFloat(comp.cantidad) || 0,
+            precio: parseFloat(comp.precio) || 0,
+            descuento: parseFloat(comp.descuento) / 100, // Ya viene como porcentaje, dividir por 100
+            ka_nl_articulo: comp.ka_nl_articulo,
+            codigo_grupo: comp.codigo_grupo,
+            grupo: comp.grupo
+          })) : []
+        }))
       }));
       
-      console.log('[FRONT][PRODUCTOS] productos mapeados en loadSpecificVersion:', mappedProducts.length, 'productos');
-      console.log('[FRONT][PRODUCTOS] primer producto mapeado:', mappedProducts[0]);
+      console.log('[FRONT][PRODUCTOS] productos mapeados en loadSpecificVersion:', mappedProductsBySpace.length, 'espacios');
+      console.log('[FRONT][PRODUCTOS] estructura completa:', JSON.stringify(mappedProductsBySpace, null, 2));
       
-      setProductos(mappedProducts);
+      setProductos(mappedProductsBySpace);
       
       // Establecer datos financieros - usar los mismos campos que en loadQuoteData
       const newFinancialData = {

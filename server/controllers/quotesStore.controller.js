@@ -1724,7 +1724,38 @@ export async function updateQuote(req, res) {
       
       console.log('✅ Versión registrada en quote_versions');
       
-      console.log('📝 PASO 4: Insertar productos nuevos en model_has_products');
+      console.log('📝 PASO 4: Consultar productos de la versión anterior para copiar product_id y componente');
+      
+      // Consultar productos de la versión anterior (currentQuote[0].id) para obtener product_id y componente
+      const previousProducts = await connection.execute(
+        `SELECT 
+          codigo_producto,
+          product_id,
+          componente,
+          codigo_grupo,
+          grupo
+         FROM model_has_products
+         WHERE model_id = ? 
+           AND model_type = 'App\\\\Models\\\\Quote\\\\Quote'
+           AND deleted_at IS NULL`,
+        [id] // id es la cotización que se está actualizando (versión anterior)
+      );
+      
+      // Crear un mapa de productos anteriores por código
+      const previousProductsMap = new Map();
+      if (previousProducts[0] && previousProducts[0].length > 0) {
+        previousProducts[0].forEach(p => {
+          previousProductsMap.set(p.codigo_producto, {
+            product_id: p.product_id,
+            componente: p.componente,
+            codigo_grupo: p.codigo_grupo,
+            grupo: p.grupo
+          });
+        });
+        console.log('📦 Productos de versión anterior encontrados:', previousProducts[0].length);
+      }
+
+      console.log('📝 PASO 5: Insertar productos nuevos en model_has_products');
 
       // Insertar los productos nuevos que vienen del frontend
       if (products && products.length > 0) {
@@ -1777,8 +1808,22 @@ export async function updateQuote(req, res) {
           posicionesPorEspacio.set(espacioId, posicionActual);
           
           // Guardar producto padre
-          // product_id: Para padres, usar ka_nl_articulo del SAG (NO concatenar)
-          const productIdPadre = product.ka_nl_articulo || product.codigo;
+          // product_id: Intentar usar ka_nl_articulo del SAG, si no existe, buscar en la versión anterior
+          const previousData = previousProductsMap.get(product.codigo);
+          let productIdPadre = product.ka_nl_articulo;
+          let codigoGrupoPadre = product.codigo_grupo;
+          let grupoPadre = product.grupo;
+          
+          // Si no viene ka_nl_articulo desde el frontend (producto de versión anterior), usar los datos de la versión anterior
+          if (!productIdPadre && previousData) {
+            productIdPadre = previousData.product_id;
+            codigoGrupoPadre = codigoGrupoPadre || previousData.codigo_grupo;
+            grupoPadre = grupoPadre || previousData.grupo;
+            console.log(`📋 Usando datos de versión anterior para ${product.codigo}: product_id=${productIdPadre}`);
+          }
+          
+          // Si aún no tiene valor, usar 0 como fallback
+          productIdPadre = productIdPadre || 0;
           
           console.log('🔍 LOG DETALLADO UPDATE - Valores para INSERT producto padre:', {
             model_id: newQuoteId,
@@ -1793,15 +1838,15 @@ export async function updateQuote(req, res) {
             precio: precioProducto,
             descuento: descuentoProducto,
             valor_descuento: valorDescuentoProducto,
-            codigo_grupo: product.codigo_grupo,
-            grupo: product.grupo,
+            codigo_grupo: codigoGrupoPadre || null,
+            grupo: grupoPadre || null,
             posicion: product.posicion || posicionActual
           });
           
           const [parentResult] = await connection.execute(productInsertQuery, [
             newQuoteId,                           // model_id (nueva versión)
             'App\\Models\\Quote\\Quote',          // model_type
-            productIdPadre,                       // product_id (ka_nl_articulo del SAG)
+            productIdPadre,                       // product_id (ka_nl_articulo del SAG o de versión anterior)
             null,                                 // componente (NULL para padres)
             product.espacio_id || null,           // espacio_id (spaces.id)
             product.codigo,                       // codigo_producto
@@ -1811,8 +1856,8 @@ export async function updateQuote(req, res) {
             precioProducto,                       // precio
             descuentoProducto,                    // descuento (porcentaje)
             valorDescuentoProducto,               // valor_descuento (en pesos)
-            product.codigo_grupo || null,         // codigo_grupo
-            product.grupo || null,                // grupo
+            codigoGrupoPadre || null,             // codigo_grupo (del frontend o versión anterior)
+            grupoPadre || null,                   // grupo (del frontend o versión anterior)
             product.posicion || posicionActual    // posicion
           ]);
 
@@ -1834,9 +1879,25 @@ export async function updateQuote(req, res) {
                 grupo: componente.grupo
               });
               
-              // product_id para hijos: concatenar ka_nl_articulo del padre + hijo
-              const hijoKaNlArticulo = componente.ka_nl_articulo;
-              const productIdHijo = productIdPadre ? `${productIdPadre}${hijoKaNlArticulo}` : hijoKaNlArticulo;
+              // Buscar datos del componente hijo en la versión anterior
+              const previousComponenteData = previousProductsMap.get(componente.codigo);
+              let productIdHijo = componente.ka_nl_articulo;
+              let codigoGrupoHijo = componente.codigo_grupo;
+              let grupoHijo = componente.grupo;
+              
+              // Si no viene ka_nl_articulo desde el frontend, buscar en versión anterior
+              if (!productIdHijo && previousComponenteData) {
+                productIdHijo = previousComponenteData.product_id;
+                codigoGrupoHijo = codigoGrupoHijo || previousComponenteData.codigo_grupo;
+                grupoHijo = grupoHijo || previousComponenteData.grupo;
+                console.log(`📋 Usando datos de versión anterior para componente ${componente.codigo}: product_id=${productIdHijo}`);
+              } else if (productIdHijo && productIdPadre) {
+                // Si viene ka_nl_articulo del hijo y del padre, concatenar
+                productIdHijo = `${productIdPadre}${productIdHijo}`;
+              } else {
+                // Fallback a 0
+                productIdHijo = productIdHijo || 0;
+              }
               
               console.log('🔍 LOG DETALLADO UPDATE - Valores para INSERT componente hijo:', {
                 model_id: newQuoteId,
@@ -1851,16 +1912,16 @@ export async function updateQuote(req, res) {
                 precio: precioComponente,
                 descuento: descuentoComponente,
                 valor_descuento: valorDescuentoComponente,
-                codigo_grupo: componente.codigo_grupo,
-                grupo: componente.grupo,
+                codigo_grupo: codigoGrupoHijo || null,
+                grupo: grupoHijo || null,
                 posicion: product.posicion || posicionActual
               });
               
               await connection.execute(productInsertQuery, [
                 newQuoteId,                           // model_id (nueva versión)
                 'App\\Models\\Quote\\Quote',          // model_type
-                productIdHijo,                        // product_id (concatenado padre+hijo)
-                productIdPadre,                       // componente (ka_nl_articulo del padre)
+                productIdHijo,                        // product_id (concatenado o de versión anterior)
+                productIdPadre,                       // componente (product_id del padre)
                 null,                                 // espacio_id (NULL para componentes hijos)
                 componente.codigo,                    // codigo_producto
                 componente.descripcion,               // descripcion_producto
@@ -1869,8 +1930,8 @@ export async function updateQuote(req, res) {
                 precioComponente,                     // precio
                 descuentoComponente,                  // descuento
                 valorDescuentoComponente,             // valor_descuento
-                componente.codigo_grupo || null,      // codigo_grupo
-                componente.grupo || null,             // grupo
+                codigoGrupoHijo || null,              // codigo_grupo (del frontend o versión anterior)
+                grupoHijo || null,                    // grupo (del frontend o versión anterior)
                 product.posicion || posicionActual    // posicion (heredar del padre)
               ]);
             }
