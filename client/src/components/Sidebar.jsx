@@ -19,7 +19,8 @@ import {
   FiUserCheck,
   FiClipboard,
   FiTruck,
-  FiActivity
+  FiActivity,
+  FiLayers
 } from 'react-icons/fi';
 import logo from '../assets/LogoFokuss.png';
 import { clientService } from '../services/api';
@@ -62,6 +63,12 @@ const projectsSection = [
 // storeSection se creará dinámicamente en el componente
 
 const otherSection = [
+  { 
+    name: 'Gestión de Pedidos', 
+    href: '/gestion-pedidos', 
+    icon: FiLayers,
+    badge: null
+  },
   { 
     name: 'Marketing', 
     href: '/marketing', 

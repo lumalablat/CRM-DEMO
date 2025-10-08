@@ -11,6 +11,7 @@ import SagLogs from './pages/SagLogs';
 import CotizacionesTienda from './pages/CotizacionesTienda';
 import PedidosTienda from './pages/PedidosTienda';
 import RecibosCajaTienda from './pages/RecibosCajaTienda';
+import GestionPedidos from './pages/GestionPedidos';
 import Breadcrumb from './components/Breadcrumb';
 
 function ProtectedRoute({ children }) {
@@ -78,6 +79,7 @@ function AppRoutes() {
           <Route path="cotizaciones-proyecto" element={<GenericPage title="Cotizaciones Proyecto" description="Gestiona las cotizaciones de proyectos" />} />
           <Route path="pedidos-proyecto" element={<GenericPage title="Pedidos Proyecto" description="Administra los pedidos de proyectos" />} />
           <Route path="recibos-caja-proyecto" element={<GenericPage title="Recibos Caja Proyecto" description="Gestiona los recibos de caja de proyectos" />} />
+          <Route path="gestion-pedidos" element={<GestionPedidos />} />
           <Route path="marketing" element={<GenericPage title="Marketing" description="Herramientas de marketing y promoción" />} />
           <Route path="pqrs" element={<GenericPage title="PQRs" description="Gestión de peticiones, quejas y reclamos" />} />
           <Route path="instalaciones" element={<GenericPage title="Instalaciones" description="Administra las instalaciones y servicios" />} />

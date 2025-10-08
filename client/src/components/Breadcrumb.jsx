@@ -20,6 +20,7 @@ export default function Breadcrumb() {
     '/cotizaciones-proyecto': 'Cotizaciones Proyecto',
     '/pedidos-proyecto': 'Pedidos Proyecto',
     '/recibos-caja-proyecto': 'Recibos Caja Proyecto',
+    '/gestion-pedidos': 'Gestión de Pedidos',
     '/marketing': 'Marketing',
     '/pqrs': 'PQRs',
     '/instalaciones': 'Instalaciones'

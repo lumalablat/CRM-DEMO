@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { FiUser, FiLogOut, FiBell, FiSettings, FiMenu, FiChevronDown } from 'react-icons/fi';
 
-export default function Header({ sidebarOpen, setSidebarOpen, showMenuButton = true }) {
+export default function Header({ sidebarOpen, setSidebarOpen, showMenuButton = true, title, subtitle }) {
   const { user, logout } = useContext(AuthContext);
   const navigate = useNavigate();
 
@@ -15,8 +15,8 @@ export default function Header({ sidebarOpen, setSidebarOpen, showMenuButton = t
   return (
     <header className="main-header">
       <div className="flex items-center justify-between h-16">
-        {/* Left Side - Menu Button & Breadcrumb */}
-        <div className="flex items-center">
+        {/* Left Side - Menu Button & Title */}
+        <div className="flex items-center space-x-4">
           {showMenuButton && (
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -26,6 +26,13 @@ export default function Header({ sidebarOpen, setSidebarOpen, showMenuButton = t
             </button>
           )}
           
+          {/* Title and Subtitle */}
+          {title && (
+            <div className="hidden md:block">
+              <h1 className="text-lg font-bold text-gray-900">{title}</h1>
+              {subtitle && <p className="text-xs text-gray-600">{subtitle}</p>}
+            </div>
+          )}
         </div>
 
         {/* Right Side - Actions & User Menu */}
