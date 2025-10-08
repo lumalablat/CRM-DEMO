@@ -60,6 +60,7 @@
   
   /* Layout */
   --sidebar-width: 260px;
+  --sidebar-collapsed-width: 80px;
   
   /* Transitions */
   --transition-fast: 0.15s ease;
@@ -305,6 +306,14 @@ body {
     color: var(--color-white);
     z-index: 40;
     overflow-y: auto;
+    overflow-x: hidden;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sidebar-modern.sidebar-collapsed {
+    width: var(--sidebar-collapsed-width);
   }
 
   .sidebar-nav {
@@ -336,7 +345,20 @@ body {
   .sidebar-nav-item svg {
     width: 20px;
     height: 20px;
-    margin-right: var(--spacing-sm);
+  }
+
+  /* Collapsed sidebar item styles */
+  .sidebar-nav-item-collapsed {
+    justify-content: center;
+    padding: var(--spacing-sm);
+  }
+
+  .sidebar-nav-item-collapsed:hover {
+    transform: translateX(0);
+  }
+
+  .sidebar-nav-item-collapsed svg {
+    margin-right: 0;
   }
 }
 
@@ -349,6 +371,15 @@ body {
     width: calc(100vw - var(--sidebar-width));
     max-width: calc(100vw - var(--sidebar-width));
     overflow-x: hidden;
+    transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1), 
+                width 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+                max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .main-content.main-content-collapsed {
+    margin-left: var(--sidebar-collapsed-width);
+    width: calc(100vw - var(--sidebar-collapsed-width));
+    max-width: calc(100vw - var(--sidebar-collapsed-width));
   }
 
   .main-header {

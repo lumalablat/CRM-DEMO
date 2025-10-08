@@ -20,7 +20,9 @@ import {
   FiClipboard,
   FiTruck,
   FiActivity,
-  FiLayers
+  FiLayers,
+  FiChevronsLeft,
+  FiChevronsRight
 } from 'react-icons/fi';
 import logo from '../assets/LogoFokuss.png';
 import { clientService } from '../services/api';
@@ -89,7 +91,7 @@ const otherSection = [
   }
 ];
 
-function SidebarBadge({ badge }) {
+function SidebarBadge({ badge, collapsed }) {
   if (!badge) return null;
 
   const variants = {
@@ -99,6 +101,13 @@ function SidebarBadge({ badge }) {
     info: 'bg-blue-100 text-blue-800'
   };
 
+  if (collapsed) {
+    // Badge pequeño cuando está colapsado (punto)
+    return (
+      <span className={`absolute top-1 right-1 w-2 h-2 rounded-full ${variants[badge.variant].replace('100', '500')}`} />
+    );
+  }
+
   return (
     <span className={`ml-auto inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${variants[badge.variant]}`}>
       {badge.text}
@@ -106,10 +115,10 @@ function SidebarBadge({ badge }) {
   );
 }
 
-function SidebarSection({ title, items }) {
+function SidebarSection({ title, items, collapsed }) {
   return (
     <div className="mb-8">
-      {title && (
+      {title && !collapsed && (
         <h3 className="px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
           {title}
         </h3>
@@ -119,13 +128,19 @@ function SidebarSection({ title, items }) {
           <NavLink
             key={item.name}
             to={item.href}
+            title={collapsed ? item.name : ''}
             className={({ isActive }) =>
-              `sidebar-nav-item ${isActive ? 'active' : ''}`
+              `sidebar-nav-item relative ${isActive ? 'active' : ''} ${collapsed ? 'sidebar-nav-item-collapsed' : ''}`
             }
           >
-            <item.icon className="mr-3 flex-shrink-0 h-5 w-5" />
-            <span className="flex-1 text-sm font-medium">{item.name}</span>
-            <SidebarBadge badge={item.badge} />
+            <item.icon className={`flex-shrink-0 h-5 w-5 ${collapsed ? '' : 'mr-3'}`} />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-sm font-medium">{item.name}</span>
+                <SidebarBadge badge={item.badge} collapsed={collapsed} />
+              </>
+            )}
+            {collapsed && <SidebarBadge badge={item.badge} collapsed={collapsed} />}
           </NavLink>
         ))}
       </nav>
@@ -133,7 +148,7 @@ function SidebarSection({ title, items }) {
   );
 }
 
-export default function Sidebar({ open, setOpen }) {
+export default function Sidebar({ open, setOpen, collapsed, setCollapsed }) {
   const [clientsStats, setClientsStats] = useState({ activos: 0 });
   const [ordersStats, setOrdersStats] = useState({ pendientes: 0 });
 
@@ -244,10 +259,55 @@ export default function Sidebar({ open, setOpen }) {
       />
 
       {/* Sidebar */}
-      <div className={`sidebar-modern ${open ? 'open' : ''} animate-slide-in-left`}>
+      <div className={`sidebar-modern ${open ? 'open' : ''} ${collapsed ? 'sidebar-collapsed' : ''} animate-slide-in-left`}>
         {/* Logo Section */}
-        <div className="flex items-center justify-between h-16 px-6 border-b border-gray-700">
-          <div className="flex items-center">
+        <div className={`flex items-center h-16 border-b border-gray-700 ${collapsed ? 'justify-center px-4' : 'justify-between px-6'}`}>
+          {!collapsed && (
+            <>
+              {/* Logo y título cuando está expandido */}
+              <div className="flex items-center">
+                <div className="w-8 h-8 bg-gradient-to-br from-lime-400 to-lime-500 rounded-lg flex items-center justify-center">
+                  <img
+                    src={logo}
+                    alt="Fokuss Logo"
+                    className="w-5 h-5 object-contain"
+                  />
+                </div>
+                <span className="ml-3 text-lg font-bold text-white">
+                  Fokuss APP
+                </span>
+              </div>
+              
+              {/* Toggle Button - Desktop only cuando está expandido */}
+              <button
+                onClick={() => setCollapsed(!collapsed)}
+                className="hidden lg:flex p-1.5 rounded-md text-lime-400 hover:text-lime-300 hover:bg-gray-700 transition-colors"
+                title="Contraer menú"
+              >
+                <FiChevronsLeft className="h-5 w-5" />
+              </button>
+            </>
+          )}
+          
+          {collapsed && (
+            /* Logo clickeable cuando está colapsado - Desktop */
+            <button
+              onClick={() => setCollapsed(!collapsed)}
+              className="hidden lg:flex items-center justify-center hover:opacity-80 transition-opacity"
+              title="Expandir menú"
+            >
+              <div className="w-8 h-8 bg-gradient-to-br from-lime-400 to-lime-500 rounded-lg flex items-center justify-center">
+                <img
+                  src={logo}
+                  alt="Fokuss Logo"
+                  className="w-5 h-5 object-contain"
+                />
+              </div>
+            </button>
+          )}
+          
+          {/* Logo estático para mobile */}
+          <div className="flex lg:hidden items-center">
             <div className="w-8 h-8 bg-gradient-to-br from-lime-400 to-lime-500 rounded-lg flex items-center justify-center">
               <img
                 src={logo}
@@ -269,30 +329,38 @@ export default function Sidebar({ open, setOpen }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
-      </div>
+        </div>
 
-      {/* Navigation */}
-        <div className="flex-1 px-4 py-6 space-y-1">
+        {/* Navigation */}
+        <div className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
           {/* Main Navigation */}
-          <SidebarSection items={navigationWithStats} />
+          <SidebarSection items={navigationWithStats} collapsed={collapsed} />
 
           {/* Store Section */}
-          <SidebarSection title="Tienda" items={storeSectionWithStats} />
+          <SidebarSection title="Tienda" items={storeSectionWithStats} collapsed={collapsed} />
 
           {/* Projects Section */}
-          <SidebarSection title="Proyectos" items={projectsSection} />
+          <SidebarSection title="Proyectos" items={projectsSection} collapsed={collapsed} />
 
           {/* Other Section */}
-          <SidebarSection title="Otros" items={otherSection} />
-          </div>
+          <SidebarSection title="Otros" items={otherSection} collapsed={collapsed} />
+        </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-gray-700">
-          <div className="flex items-center px-3 py-2 text-sm text-gray-400">
-            <FiDatabase className="h-4 w-4 mr-2" />
-            <span>v2.1.0</span>
+        {!collapsed && (
+          <div className="p-4 border-t border-gray-700">
+            <div className="flex items-center px-3 py-2 text-sm text-gray-400">
+              <FiDatabase className="h-4 w-4 mr-2" />
+              <span>v2.1.0</span>
+            </div>
           </div>
-        </div>
+        )}
+        
+        {collapsed && (
+          <div className="p-4 border-t border-gray-700 flex justify-center">
+            <FiDatabase className="h-4 w-4 text-gray-400" title="v2.1.0" />
+          </div>
+        )}
       </div>
     </>
   );
