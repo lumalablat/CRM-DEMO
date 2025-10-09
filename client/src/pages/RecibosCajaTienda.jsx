@@ -15,7 +15,8 @@ import {
   FiChevronRight,
   FiFileText,
   FiEdit3,
-  FiSend
+  FiSend,
+  FiDownload
 } from 'react-icons/fi';
 
 // Componente para números animados
@@ -83,6 +84,7 @@ export default function RecibosCajaTienda() {
   });
 
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Verificar permisos de admin
   useEffect(() => {
@@ -249,6 +251,58 @@ export default function RecibosCajaTienda() {
     return count;
   };
 
+  // Función de exportación a Excel
+  const handleExport = async () => {
+    try {
+      setIsExporting(true);
+      
+      // Confirmar si hay muchos registros
+      if (pagination.totalItems > 1000) {
+        const confirmed = window.confirm(
+          `Se exportarán ${pagination.totalItems} registros. Esto puede tomar varios minutos. ¿Desea continuar?`
+        );
+        if (!confirmed) {
+          setIsExporting(false);
+          return;
+        }
+      }
+
+      const params = {
+        search: searchTerm.trim(),
+        ...Object.fromEntries(
+          Object.entries(filters).filter(([key, value]) => {
+            if (key === 'page' || key === 'limit') return false;
+            if (Array.isArray(value)) return value.length > 0;
+            return value && value.toString().trim();
+          })
+        )
+      };
+
+      const response = await cashReceiptsStoreService.exportReceipts(params);
+      
+      // Crear blob y descargar archivo
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Recibos_Caja_Tienda_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      alert('Archivo exportado exitosamente');
+    } catch (error) {
+      console.error('Error exporting receipts:', error);
+      alert('Error al exportar recibos de caja: ' + (error.response?.data?.message || error.message));
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const formatCurrency = (value) => {
     return new Intl.NumberFormat('es-CO', {
       style: 'currency',
@@ -328,6 +382,26 @@ export default function RecibosCajaTienda() {
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-8">
+      {/* Action Buttons */}
+      <div className="mb-8 flex justify-end space-x-3">
+        <button 
+          onClick={handleExport}
+          disabled={isExporting || recibos.length === 0}
+          className="btn btn-outline btn-sm"
+        >
+          {isExporting ? (
+            <>
+              <div className="animate-spin rounded-full h-4 w-4 border-b border-current mr-2"></div>
+              Exportando...
+            </>
+          ) : (
+            <>
+              <FiDownload className="h-4 w-4 mr-2" />
+              Exportar Excel
+            </>
+          )}
+        </button>
+      </div>
 
       {/* Estadísticas */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">

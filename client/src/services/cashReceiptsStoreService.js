@@ -69,6 +69,19 @@ export const cashReceiptsStoreService = {
       console.error('Error obteniendo entidades origen:', error);
       throw error;
     }
+  },
+
+  async exportReceipts(params = {}) {
+    try {
+      const response = await api.get('/receipts-store/export', {
+        params,
+        responseType: 'blob'
+      });
+      return response;
+    } catch (error) {
+      console.error('Error exportando recibos:', error);
+      throw error;
+    }
   }
 };
 

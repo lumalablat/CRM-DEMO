@@ -25,6 +25,7 @@ const EditOrderModal = ({ isOpen, onClose, onSuccess, orderId, onViewReceipts })
   const [activeTab, setActiveTab] = useState(1);
   const [loading, setLoading] = useState(false);
   const [loadingOrder, setLoadingOrder] = useState(true);
+  const [consecutivo, setConsecutivo] = useState('');
   const [formData, setFormData] = useState({
     // Información del Cliente
     client_id: '',
@@ -92,6 +93,7 @@ const EditOrderModal = ({ isOpen, onClose, onSuccess, orderId, onViewReceipts })
     } else if (!isOpen) {
       // Limpiar datos cuando se cierra el modal
       setProductos([]);
+      setConsecutivo('');
       setInitialFinancialDataOnce(null);
       setFinancialData({
         flete: 0,
@@ -162,6 +164,9 @@ const EditOrderModal = ({ isOpen, onClose, onSuccess, orderId, onViewReceipts })
       
       const order = orderResponse.data;
       
+      // Establecer el consecutivo
+      setConsecutivo(order.consecutivo || '');
+      
       // Cargar productos del pedido
       const productsResponse = await ordersStoreService.getOrderProducts(orderId);
       const products = productsResponse.data || [];
@@ -203,29 +208,45 @@ const EditOrderModal = ({ isOpen, onClose, onSuccess, orderId, onViewReceipts })
         setClientSearch(order.cliente_nombre);
       }
       
-      // Mapear productos
-      const mappedProducts = products.map(product => ({
-        id: product.id,
-        tipo: 'padre',
-        espacio: '',
-        codigo: product.product_code || '',
-        descripcion: product.product_name || '',
-        cantidad: product.quantity || 1,
-        precio: product.unit_price || 0,
-        descuento: parseFloat(product.descuento) || 0,
-        subtotal: product.total_price || ((product.quantity || 1) * (product.unit_price || 0)),
-        nota: product.notes || '',
-        componentes: product.componentes ? product.componentes.map(componente => ({
-          id: componente.id,
-          codigo: componente.product_code || '',
-          descripcion: componente.product_name || '',
-          cantidad: componente.quantity || 1,
-          precio: componente.unit_price || 0,
-          descuento: parseFloat(componente.descuento) || 0,
-          subtotal: componente.total_price || ((componente.quantity || 1) * (componente.unit_price || 0)),
-          nota: componente.notes || ''
-        })) : []
-      }));
+      // Mapear productos desde la nueva estructura de model_has_products
+      // Los productos ya vienen organizados por espacios
+      const mappedProducts = [];
+      
+      products.forEach(espacio => {
+        if (espacio.productos && Array.isArray(espacio.productos)) {
+          espacio.productos.forEach(product => {
+            mappedProducts.push({
+              id: product.id,
+              product_id: product.product_id,
+              tipo: 'padre',
+              espacio: product.espacio || espacio.espacio_nombre || '',
+              espacio_id: product.espacio_id || espacio.espacio_id,
+              codigo: product.codigo || '',
+              descripcion: product.descripcion || '',
+              cantidad: product.cantidad || 1,
+              precio: product.precio || 0,
+              descuento: parseFloat(product.descuento) || 0,
+              subtotal: (product.cantidad || 1) * (product.precio || 0),
+              nota: product.nota || '',
+              posicion: product.posicion,
+              componentes: product.componentes ? product.componentes.map(componente => ({
+                id: componente.id,
+                product_id: componente.product_id,
+                codigo: componente.codigo || '',
+                descripcion: componente.descripcion || '',
+                cantidad: componente.cantidad || 1,
+                precio: componente.precio || 0,
+                descuento: parseFloat(componente.descuento) || 0,
+                subtotal: (componente.cantidad || 1) * (componente.precio || 0),
+                nota: componente.nota || '',
+                posicion: componente.posicion
+              })) : []
+            });
+          });
+        }
+      });
+      
+      console.log('📦 [FRONTEND] Productos mapeados:', mappedProducts.length, 'productos');
       
       setProductos(mappedProducts);
       
@@ -477,7 +498,7 @@ const EditOrderModal = ({ isOpen, onClose, onSuccess, orderId, onViewReceipts })
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-xl font-semibold text-gray-900">
-            Editar Pedido #{orderId}
+            Editar Pedido #{consecutivo || orderId}
           </h2>
           <button
             onClick={onClose}

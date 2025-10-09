@@ -58,6 +58,7 @@ export default function PedidosTienda() {
   const [receiptsOrderId, setReceiptsOrderId] = useState(null);
   const [receiptsOrderTotal, setReceiptsOrderTotal] = useState(0);
   const [receiptsOrderConsecutivo, setReceiptsOrderConsecutivo] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
   const [stats, setStats] = useState({
     total: 0,
     totalValor: 0,
@@ -80,6 +81,7 @@ export default function PedidosTienda() {
     cliente: [],
     asesor: [],
     unidadNegocio: '',
+    noPedido: '',
     centroCosto: [],
     enviadoSAG: '',
     estadoSAG: [],
@@ -237,6 +239,7 @@ export default function PedidosTienda() {
       cliente: [],
       asesor: [],
       unidadNegocio: '',
+      noPedido: '',
       centroCosto: [],
       enviadoSAG: '',
       estadoSAG: [],
@@ -266,6 +269,7 @@ export default function PedidosTienda() {
     if (filters.cliente && Array.isArray(filters.cliente) && filters.cliente.length > 0) count++;
     if (filters.asesor && Array.isArray(filters.asesor) && filters.asesor.length > 0) count++;
     if (filters.unidadNegocio && filters.unidadNegocio.trim()) count++;
+    if (filters.noPedido && filters.noPedido.toString().trim()) count++;
     if (filters.centroCosto && Array.isArray(filters.centroCosto) && filters.centroCosto.length > 0) count++;
     if (filters.enviadoSAG && filters.enviadoSAG.toString().trim()) count++;
     if (filters.estadoSAG && Array.isArray(filters.estadoSAG) && filters.estadoSAG.length > 0) count++;
@@ -289,6 +293,58 @@ export default function PedidosTienda() {
   const handleNextPage = () => {
     if (pagination.currentPage < pagination.totalPages) {
       handlePageChange(pagination.currentPage + 1);
+    }
+  };
+
+  // Función de exportación a Excel
+  const handleExport = async () => {
+    try {
+      setIsExporting(true);
+      
+      // Confirmar si hay muchos registros
+      if (pagination.totalItems > 1000) {
+        const confirmed = window.confirm(
+          `Se exportarán ${pagination.totalItems} registros. Esto puede tomar varios minutos. ¿Desea continuar?`
+        );
+        if (!confirmed) {
+          setIsExporting(false);
+          return;
+        }
+      }
+
+      const params = {
+        search: searchTerm.trim(),
+        ...Object.fromEntries(
+          Object.entries(filters).filter(([key, value]) => {
+            if (key === 'page' || key === 'limit') return false;
+            if (Array.isArray(value)) return value.length > 0;
+            return value && value.toString().trim();
+          })
+        )
+      };
+
+      const response = await ordersStoreService.exportOrders(params);
+      
+      // Crear blob y descargar archivo
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      });
+      
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Pedidos_Tienda_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      alert('Archivo exportado exitosamente');
+    } catch (error) {
+      console.error('Error exporting orders:', error);
+      alert('Error al exportar pedidos: ' + (error.response?.data?.message || error.message));
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -381,6 +437,26 @@ export default function PedidosTienda() {
 
   return (
     <div className="fade-in">
+      {/* Action Buttons */}
+      <div className="mb-8 flex justify-end space-x-3">
+        <button 
+          onClick={handleExport}
+          disabled={isExporting || pedidos.length === 0}
+          className="btn btn-outline btn-sm"
+        >
+          {isExporting ? (
+            <>
+              <div className="animate-spin rounded-full h-4 w-4 border-b border-current mr-2"></div>
+              Exportando...
+            </>
+          ) : (
+            <>
+              <FiDownload className="h-4 w-4 mr-2" />
+              Exportar Excel
+            </>
+          )}
+        </button>
+      </div>
 
       {/* Estadísticas */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

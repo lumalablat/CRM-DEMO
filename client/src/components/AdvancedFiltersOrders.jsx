@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { FiFilter, FiX, FiCalendar, FiUser, FiHome, FiDollarSign, FiCheck, FiChevronDown, FiSend } from 'react-icons/fi';
+import { FiFilter, FiX, FiCalendar, FiUser, FiHome, FiDollarSign, FiCheck, FiChevronDown, FiSend, FiFileText } from 'react-icons/fi';
 
 export default function AdvancedFiltersOrders({ 
   filters, 
@@ -275,6 +275,7 @@ export default function AdvancedFiltersOrders({
       cliente: [],
       asesor: [],
       unidadNegocio: '',
+      noPedido: '',
       centroCosto: [],
       enviadoSAG: '',
       estadoSAG: [],
@@ -302,6 +303,7 @@ export default function AdvancedFiltersOrders({
     if (localFilters.cliente && Array.isArray(localFilters.cliente) && localFilters.cliente.length > 0) count++;
     if (localFilters.asesor && Array.isArray(localFilters.asesor) && localFilters.asesor.length > 0) count++;
     if (localFilters.unidadNegocio && localFilters.unidadNegocio.trim()) count++;
+    if (localFilters.noPedido && localFilters.noPedido.toString().trim()) count++;
     if (localFilters.centroCosto && Array.isArray(localFilters.centroCosto) && localFilters.centroCosto.length > 0) count++;
     if (localFilters.enviadoSAG && localFilters.enviadoSAG.toString().trim()) count++;
     if (localFilters.estadoSAG && Array.isArray(localFilters.estadoSAG) && localFilters.estadoSAG.length > 0) count++;
@@ -637,6 +639,24 @@ export default function AdvancedFiltersOrders({
                 </option>
               ))}
             </select>
+          </div>
+
+          {/* No Pedido (Consecutivo) */}
+          <div>
+            <label className="label">
+              <span className="label-text flex items-center">
+                <FiFileText className="h-4 w-4 mr-2 text-gray-500" />
+                No. Pedido
+              </span>
+            </label>
+            <input
+              type="text"
+              placeholder="Ej: 7632"
+              value={localFilters.noPedido || ''}
+              onChange={(e) => handleFilterChange('noPedido', e.target.value)}
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 min-h-[48px]"
+            />
+            <p className="text-xs text-gray-500 mt-1">Búsqueda exacta del consecutivo</p>
           </div>
 
           {/* Centro de Costo - Selector Múltiple */}

@@ -102,6 +102,29 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
       return;
     }
 
+    // Validar que el valor no supere el saldo pendiente
+    // Redondear todos los valores a 2 decimales para evitar problemas de punto flotante
+    const valorIngresado = Math.round(parseFloat(newReceipt.valor) * 100) / 100;
+    const saldoPendiente = Math.round(calculatePending() * 100) / 100;
+    const exceso = Math.round((valorIngresado - saldoPendiente) * 100) / 100;
+    
+    if (exceso > 0.01) { // Solo advertir si el exceso es mayor a $0.01
+      const confirmacion = window.confirm(
+        `⚠️ ADVERTENCIA: El valor ingresado supera el saldo pendiente\n\n` +
+        `Valor del pedido: ${formatCurrency(orderTotal)}\n` +
+        `Total recibido: ${formatCurrency(calculateTotalReceived())}\n` +
+        `Saldo pendiente: ${formatCurrency(saldoPendiente)}\n\n` +
+        `Valor que intenta ingresar: ${formatCurrency(valorIngresado)}\n` +
+        `Exceso: ${formatCurrency(exceso)}\n\n` +
+        `¿Está seguro que desea continuar con este valor?`
+      );
+      
+      if (!confirmacion) {
+        toast.info('Creación de recibo cancelada');
+        return;
+      }
+    }
+
     try {
       setLoading(true);
       const response = await cashReceiptsStoreService.createReceipt({
@@ -143,12 +166,16 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
   };
 
   const formatCurrency = (value) => {
+    const numValue = parseFloat(value) || 0;
+    // Determinar si tiene decimales significativos
+    const hasDecimals = Math.round(numValue * 100) % 100 !== 0;
+    
     return new Intl.NumberFormat('es-CO', {
       style: 'currency',
       currency: 'COP',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(value || 0);
+      minimumFractionDigits: hasDecimals ? 2 : 0,
+      maximumFractionDigits: 2
+    }).format(numValue);
   };
 
   const formatDate = (dateString) => {
@@ -302,12 +329,52 @@ const OrderReceiptsModal = ({ isOpen, onClose, orderId, orderTotal, orderConsecu
                       type="number"
                       value={newReceipt.valor}
                       onChange={(e) => setNewReceipt({ ...newReceipt, valor: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                        (() => {
+                          if (!newReceipt.valor) return 'border-gray-300 focus:ring-green-500';
+                          const val = Math.round(parseFloat(newReceipt.valor) * 100) / 100;
+                          const saldo = Math.round(calculatePending() * 100) / 100;
+                          const diff = Math.round((val - saldo) * 100) / 100;
+                          return diff > 0.01 ? 'border-red-400 focus:ring-red-500 bg-red-50' : 'border-gray-300 focus:ring-green-500';
+                        })()
+                      }`}
                       placeholder="0.00"
                       required
                       min="0"
                       step="0.01"
                     />
+                    {(() => {
+                      if (!newReceipt.valor || parseFloat(newReceipt.valor) <= 0) return null;
+                      
+                      const valorIngresado = Math.round(parseFloat(newReceipt.valor) * 100) / 100;
+                      const saldoPendiente = Math.round(calculatePending() * 100) / 100;
+                      const exceso = Math.round((valorIngresado - saldoPendiente) * 100) / 100;
+                      const saldoRestante = Math.round((saldoPendiente - valorIngresado) * 100) / 100;
+                      
+                      if (exceso > 0.01) {
+                        return (
+                          <div className="mt-2 p-2 bg-yellow-50 border border-yellow-300 rounded-md">
+                            <p className="text-xs text-yellow-800 font-medium">
+                              ⚠️ El valor ingresado ({formatCurrency(valorIngresado)}) 
+                              supera el saldo pendiente ({formatCurrency(saldoPendiente)})
+                            </p>
+                            <p className="text-xs text-yellow-700 mt-1">
+                              Exceso: {formatCurrency(exceso)}
+                            </p>
+                          </div>
+                        );
+                      } else {
+                        return (
+                          <div className="mt-2 p-2 bg-green-50 border border-green-300 rounded-md">
+                            <p className="text-xs text-green-800">
+                              ✅ Valor válido. {Math.abs(saldoRestante) > 0.01 
+                                ? `Saldo restante después de este pago: ${formatCurrency(saldoRestante)}`
+                                : 'Este pago completa el total del pedido.'}
+                            </p>
+                          </div>
+                        );
+                      }
+                    })()}
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-2">

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { FiFilter, FiX, FiCalendar, FiUser, FiHome, FiDollarSign, FiCheck, FiChevronDown } from 'react-icons/fi';
+import { FiFilter, FiX, FiCalendar, FiUser, FiHome, FiDollarSign, FiCheck, FiChevronDown, FiFileText } from 'react-icons/fi';
 
 export default function AdvancedFiltersQuotes({ 
   filters, 
@@ -283,6 +283,7 @@ export default function AdvancedFiltersQuotes({
       fechaVencimiento: '',
       asesor: [],
       unidadNegocio: '',
+      idCotizacion: '',
       centroCosto: [],
       estado: [],
       dateFrom: '',
@@ -309,6 +310,7 @@ export default function AdvancedFiltersQuotes({
     if (localFilters.fechaVencimiento && localFilters.fechaVencimiento.trim()) count++;
     if (localFilters.asesor && Array.isArray(localFilters.asesor) && localFilters.asesor.length > 0) count++;
     if (localFilters.unidadNegocio && localFilters.unidadNegocio.trim()) count++;
+    if (localFilters.idCotizacion && localFilters.idCotizacion.toString().trim()) count++;
     if (localFilters.centroCosto && Array.isArray(localFilters.centroCosto) && localFilters.centroCosto.length > 0) count++;
     if (localFilters.estado && localFilters.estado.length > 0) count++;
     if (localFilters.dateFrom && localFilters.dateFrom.trim()) count++;
@@ -638,6 +640,24 @@ export default function AdvancedFiltersQuotes({
                 </option>
               ))}
             </select>
+          </div>
+
+          {/* No Cotización (ID Original) */}
+          <div>
+            <label className="label">
+              <span className="label-text flex items-center">
+                <FiFileText className="h-4 w-4 mr-2 text-gray-500" />
+                No. Cotización
+              </span>
+            </label>
+            <input
+              type="text"
+              placeholder="Ej: 4762"
+              value={localFilters.idCotizacion || ''}
+              onChange={(e) => handleFilterChange('idCotizacion', e.target.value)}
+              className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-lime-500 min-h-[48px]"
+            />
+            <p className="text-xs text-gray-500 mt-1">Búsqueda exacta del ID original</p>
           </div>
 
           {/* Centro de Costo */}

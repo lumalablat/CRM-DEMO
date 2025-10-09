@@ -1,4 +1,5 @@
 import { query } from '../config/db.js';
+import XLSX from 'xlsx';
 
 // Obtener todos los recibos de caja con paginación y filtros
 export async function getReceipts(req, res) {
@@ -440,17 +441,21 @@ export async function createReceipt(req, res) {
 
     const order = orders[0];
 
-    // Generar consecutivo
-    const consecutivoQuery = `
-      SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(consecutivo, '-', -1) AS UNSIGNED)), 0) + 1 as siguiente
-      FROM cash_receipts
-      WHERE consecutivo LIKE 'RC-%'
-    `;
-    const consecutivoResult = await query(consecutivoQuery);
-    const consecutivo = `RC-${String(consecutivoResult[0].siguiente).padStart(6, '0')}`;
-
     // Determinar recibo_caja basado en unidad_negocio
     const recibo_caja = order.unidad_negocio === 'F' ? 'T' : (order.unidad_negocio === 'L' ? 'L' : null);
+
+    // Generar consecutivo SOLO si recibo_caja='T'
+    let consecutivo = null;
+    if (recibo_caja === 'T') {
+      const consecutivoQuery = `
+        SELECT COALESCE(MAX(CAST(consecutivo AS UNSIGNED)), 0) + 1 as siguiente
+        FROM cash_receipts
+        WHERE recibo_caja = 'T'
+      `;
+      const consecutivoResult = await query(consecutivoQuery);
+      consecutivo = consecutivoResult[0].siguiente;
+      console.log('🔢 Nuevo consecutivo para recibo_caja=T:', consecutivo);
+    }
 
     // Insertar recibo en cash_receipts
     const insertReceiptQuery = `
@@ -493,10 +498,8 @@ export async function createReceipt(req, res) {
         medio_pago,
         entidad,
         transaccion,
-        valor,
-        created_at,
-        updated_at
-      ) VALUES (?, ?, ?, ?, ?, NOW(), NOW())
+        valor
+      ) VALUES (?, ?, ?, ?, ?)
     `;
 
     await query(insertTransactionQuery, [
@@ -506,6 +509,16 @@ export async function createReceipt(req, res) {
       nro_transaccion.trim(),
       totalRecibo
     ]);
+
+    console.log('✅ Recibo de caja creado exitosamente');
+    console.log('📦 Resumen del recibo:', {
+      receipt_id: receiptId,
+      consecutivo: consecutivo,
+      recibo_caja: recibo_caja,
+      unidad_negocio: order.unidad_negocio,
+      order_id: order_id,
+      total: totalRecibo
+    });
 
     res.status(201).json({
       success: true,
@@ -581,6 +594,170 @@ export async function getEntidadesOrigen(req, res) {
       message: 'Error obteniendo entidades origen',
       error: error.message
     });
+  }
+}
+
+// Exportar recibos de caja a Excel
+export async function exportReceipts(req, res) {
+  try {
+    const { 
+      search = '', 
+      asesor = '', 
+      unidadNegocio = '', 
+      estado = '',
+      enviadoSAG = '',
+      dateFrom = '',
+      dateTo = ''
+    } = req.query;
+    
+    // Construir condiciones WHERE
+    let whereConditions = [];
+    let queryParams = [];
+    
+    // Búsqueda general
+    if (search && typeof search === 'string' && search.trim()) {
+      whereConditions.push(`(
+        cr.consecutivo LIKE ? OR 
+        cr.id LIKE ? OR
+        o.consecutivo LIKE ? OR
+        c.nombre LIKE ? OR 
+        u.full_name LIKE ? OR 
+        cr.unidad_negocio LIKE ?
+      )`);
+      const searchPattern = `%${search.trim()}%`;
+      queryParams.push(searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern);
+    }
+    
+    if (asesor && asesor.length > 0) {
+      const asesorPlaceholders = asesor.map(() => '?').join(',');
+      whereConditions.push(`cr.created_by IN (${asesorPlaceholders})`);
+      queryParams.push(...asesor);
+    }
+    
+    if (unidadNegocio) {
+      whereConditions.push('cr.unidad_negocio = ?');
+      queryParams.push(unidadNegocio);
+    }
+    
+    if (estado && estado.length > 0) {
+      const estadoPlaceholders = estado.map(() => '?').join(',');
+      whereConditions.push(`cr.estado IN (${estadoPlaceholders})`);
+      queryParams.push(...estado);
+    }
+    
+    if (enviadoSAG !== '') {
+      whereConditions.push('cr.sended_to_sag = ?');
+      queryParams.push(enviadoSAG === 'true' || enviadoSAG === '1' ? 1 : 0);
+    }
+    
+    if (dateFrom) {
+      whereConditions.push('DATE(cr.created_at) >= ?');
+      queryParams.push(dateFrom);
+    }
+    
+    if (dateTo) {
+      whereConditions.push('DATE(cr.created_at) <= ?');
+      queryParams.push(dateTo);
+    }
+    
+    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
+    
+    // Limitar exportación a máximo 10,000 registros por seguridad
+    const countSql = `
+      SELECT COUNT(*) as total 
+      FROM cash_receipts cr
+      LEFT JOIN orders o ON cr.order_id = o.id
+      LEFT JOIN clients c ON o.client_id = c.id
+      LEFT JOIN users u ON cr.created_by = u.id
+      ${whereClause}
+    `;
+    
+    const [countResult] = await query(countSql, queryParams);
+    
+    if (countResult.total > 10000) {
+      return res.status(400).json({ 
+        message: 'Demasiados registros para exportar. Máximo 10,000 registros permitidos.',
+        total: countResult.total 
+      });
+    }
+    
+    // Obtener todos los datos para exportar
+    const exportSql = `
+      SELECT 
+        cr.consecutivo as 'Consecutivo',
+        cr.id as 'ID Recibo',
+        o.consecutivo as 'Pedido Consecutivo',
+        o.id as 'ID Pedido',
+        c.nombre as 'Cliente',
+        c.documento as 'Documento Cliente',
+        u.full_name as 'Asesor',
+        cr.unidad_negocio as 'Unidad de Negocio',
+        CASE 
+          WHEN cr.sended_to_sag = 1 THEN 'Sí'
+          ELSE 'No'
+        END as 'Enviado a SAG',
+        CASE 
+          WHEN cr.estado = 1 THEN 'Nuevo'
+          WHEN cr.estado = 2 THEN 'Procesado'
+          WHEN cr.estado = 3 THEN 'Anulado'
+          ELSE 'Desconocido'
+        END as 'Estado',
+        cr.total as 'Valor Total',
+        cr.detalles as 'Observaciones',
+        DATE_FORMAT(cr.created_at, '%d/%m/%Y %H:%i') as 'Fecha Creación',
+        DATE_FORMAT(cr.updated_at, '%d/%m/%Y %H:%i') as 'Última Actualización'
+      FROM cash_receipts cr
+      LEFT JOIN orders o ON cr.order_id = o.id
+      LEFT JOIN clients c ON o.client_id = c.id
+      LEFT JOIN users u ON cr.created_by = u.id
+      ${whereClause}
+      ORDER BY cr.consecutivo DESC, cr.created_at DESC
+    `;
+    
+    const receipts = await query(exportSql, queryParams);
+    
+    // Crear libro de trabajo Excel
+    const workbook = XLSX.utils.book_new();
+    
+    // Hoja principal con datos de recibos
+    const worksheet = XLSX.utils.json_to_sheet(receipts);
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Recibos de Caja');
+    
+    // Hoja de metadatos
+    const metadata = [
+      ['Reporte de Recibos de Caja Tienda - Fokuss CRM'],
+      [''],
+      ['Fecha de Generación:', new Date().toLocaleString('es-ES')],
+      ['Total de Registros:', receipts.length],
+      [''],
+      ['Filtros Aplicados:'],
+      ['Búsqueda:', search || 'Ninguna'],
+      ['Asesor:', asesor || 'Todos'],
+      ['Unidad de Negocio:', unidadNegocio || 'Todas'],
+      ['Estado:', estado || 'Todos'],
+      ['Enviado a SAG:', enviadoSAG === 'true' || enviadoSAG === '1' ? 'Sí' : enviadoSAG === 'false' || enviadoSAG === '0' ? 'No' : 'Todos'],
+      ['Fecha Desde:', dateFrom || 'No especificada'],
+      ['Fecha Hasta:', dateTo || 'No especificada']
+    ];
+    
+    const metadataWorksheet = XLSX.utils.aoa_to_sheet(metadata);
+    XLSX.utils.book_append_sheet(workbook, metadataWorksheet, 'Información');
+    
+    // Generar buffer del archivo Excel
+    const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+    
+    // Configurar headers para descarga
+    const filename = `Recibos_Caja_Tienda_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', excelBuffer.length);
+    
+    // Enviar archivo
+    res.send(excelBuffer);
+    
+  } catch (error) {
+    console.error('Error exporting receipts:', error);
+    res.status(500).json({ message: 'Error al exportar recibos de caja' });
   }
 }
 

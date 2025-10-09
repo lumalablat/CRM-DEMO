@@ -913,7 +913,7 @@ export default function CotizacionesTienda() {
                             Duplicar
                           </div>
                         </button>
-                        {cotizacion.estado !== 'Anulada' && cotizacion.estado !== 'Convertida a pedido' && (
+                        {cotizacion.estado !== 'Anulada' && !cotizacion.converted_to_order && (
                           <button
                             onClick={() => handleConvertToOrder(cotizacion)}
                             className="p-2 text-cyan-700 hover:bg-cyan-100 rounded-md transition-all duration-200 group relative"

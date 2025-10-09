@@ -14,6 +14,9 @@ router.get('/stats', ordersStoreController.getStats);
 // Obtener opciones para filtros
 router.get('/filter-options', ordersStoreController.getFilterOptions);
 
+// Exportar pedidos a Excel
+router.get('/export', ordersStoreController.exportOrders);
+
 // Obtener un pedido específico
 router.get('/:id', ordersStoreController.getOrder);
 

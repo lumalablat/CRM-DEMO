@@ -61,9 +61,10 @@ export async function getQuotes(req, res) {
       }
     }
     
-    if (idCotizacion) {
-      whereConditions.push('quotes.id = ?');
-      queryParams.push(idCotizacion);
+    // Filtro por No. Cotización (busca por origin_quote o id)
+    if (idCotizacion && idCotizacion.toString().trim()) {
+      whereConditions.push('COALESCE(quotes.origin_quote, quotes.id) = ?');
+      queryParams.push(idCotizacion.toString().trim());
     }
     
     if (asesor && asesor.length > 0) {
@@ -158,7 +159,8 @@ export async function getQuotes(req, res) {
         COALESCE(types_property.tipo_inmueble, 'Sin tipo') as tipo_inmueble,
         quotes.motivo_anulacion,
         quotes.version,
-        quotes.origin_quote
+        quotes.origin_quote,
+        quotes.converted_to_order
       FROM quotes
       LEFT JOIN clients ON clients.id = quotes.client_id
       LEFT JOIN users ON users.id = quotes.created_by
@@ -297,9 +299,10 @@ export async function getStats(req, res) {
       }
     }
     
-    if (idCotizacion) {
-      whereConditions.push('quotes.id = ?');
-      queryParams.push(idCotizacion);
+    // Filtro por No. Cotización (busca por origin_quote o id)
+    if (idCotizacion && idCotizacion.toString().trim()) {
+      whereConditions.push('COALESCE(quotes.origin_quote, quotes.id) = ?');
+      queryParams.push(idCotizacion.toString().trim());
     }
     
     if (asesor && asesor.length > 0) {
@@ -881,10 +884,10 @@ export async function getQuoteProducts(req, res) {
     console.log(`🔍 [PRODUCTOS] Total productos encontrados para cotización ${id}: ${products ? products.length : 0}`);
     
     // Organizar productos agrupados por espacio
-    // Padre: espacio_id IS NOT NULL, componente IS NULL
-    // Hijo: espacio_id IS NULL, componente = product_id del padre
-    const parentProducts = products.filter(p => p.espacio_id !== null && p.componente === null);
-    const childProducts = products.filter(p => p.espacio_id === null && p.componente !== null);
+    // Padre: componente IS NULL
+    // Hijo: componente IS NOT NULL (contiene el product_id del padre)
+    const parentProducts = products.filter(p => p.componente === null);
+    const childProducts = products.filter(p => p.componente !== null);
 
     console.log(`📊 [PRODUCTOS] Productos separados: ${parentProducts.length} padres, ${childProducts.length} hijos`);
 
@@ -1032,6 +1035,19 @@ export async function createQuote(req, res) {
       products = [], // Array de productos
       financialData = {} // Datos financieros del frontend
     } = req.body;
+
+    // Validar y convertir ciudad a dane_code si viene como nombre
+    let ciudadDaneCode = ciudad_entrega;
+    if (ciudad_entrega && isNaN(ciudad_entrega)) {
+      // Si ciudad_entrega es un nombre (string no numérico), buscar el dane_code
+      const cityResult = await query('SELECT dane_code FROM cities WHERE name = ? LIMIT 1', [ciudad_entrega]);
+      if (cityResult && cityResult.length > 0) {
+        ciudadDaneCode = cityResult[0].dane_code;
+        console.log('🌆 Ciudad convertida:', ciudad_entrega, '→', ciudadDaneCode);
+      } else {
+        console.log('⚠️ Ciudad no encontrada en la tabla cities:', ciudad_entrega);
+      }
+    }
 
     // Validaciones básicas
     console.log('🔍 Debug - Iniciando validaciones...');
@@ -1255,7 +1271,7 @@ export async function createQuote(req, res) {
         formaPagoId,                 // 6
         tiempo_entrega,              // 7
         direccion_entrega,           // 8
-        ciudad_entrega,              // 9
+        ciudadDaneCode,              // 9 - Usar dane_code en lugar del nombre
         tipo_inmueble,               // 10
         descuentoPorcentaje,         // 11 - PORCENTAJE del descuento (ej: 0.05 para 5%)
         descuentoValue,              // 12 - VALOR EN DINERO del descuento
@@ -1539,6 +1555,19 @@ export async function updateQuote(req, res) {
       financialData = {}
     } = req.body;
 
+    // Validar y convertir ciudad a dane_code si viene como nombre
+    let ciudadDaneCode = ciudad_entrega;
+    if (ciudad_entrega && isNaN(ciudad_entrega)) {
+      // Si ciudad_entrega es un nombre (string no numérico), buscar el dane_code
+      const cityResult = await query('SELECT dane_code FROM cities WHERE name = ? LIMIT 1', [ciudad_entrega]);
+      if (cityResult && cityResult.length > 0) {
+        ciudadDaneCode = cityResult[0].dane_code;
+        console.log('🌆 Ciudad convertida en UPDATE:', ciudad_entrega, '→', ciudadDaneCode);
+      } else {
+        console.log('⚠️ Ciudad no encontrada en la tabla cities:', ciudad_entrega);
+      }
+    }
+
     // Validaciones básicas
     if (!client_id) {
       return res.status(400).json({
@@ -1687,7 +1716,7 @@ export async function updateQuote(req, res) {
         formaPagoId,
         tiempo_entrega,
         direccion_entrega,
-        ciudad_entrega,
+        ciudadDaneCode,              // Usar dane_code en lugar del nombre
         tipo_inmueble,
         descuentoPorcentaje,
         descuentoValue,
@@ -2039,9 +2068,10 @@ export async function exportQuotes(req, res) {
       }
     }
     
-    if (idCotizacion) {
-      whereConditions.push('quotes.id = ?');
-      queryParams.push(idCotizacion);
+    // Filtro por No. Cotización (busca por origin_quote o id)
+    if (idCotizacion && idCotizacion.toString().trim()) {
+      whereConditions.push('COALESCE(quotes.origin_quote, quotes.id) = ?');
+      queryParams.push(idCotizacion.toString().trim());
     }
     
     if (asesor && asesor.length > 0) {
