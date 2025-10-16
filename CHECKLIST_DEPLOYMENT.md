@@ -240,3 +240,5 @@ Si marcaste todas las casillas, ¡tu aplicación está en producción! 🎉
 - [ ] Configurar backups de base de datos
 - [ ] Agregar Google Analytics (opcional)
 
+
+

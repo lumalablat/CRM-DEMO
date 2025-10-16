@@ -76,19 +76,5 @@ export const ordersStoreService = {
       console.error('Error actualizando pedido:', error);
       throw error;
     }
-  },
-
-  // Exportar pedidos a Excel
-  async exportOrders(params = {}) {
-    try {
-      const response = await api.get('/orders-store/export', {
-        params,
-        responseType: 'blob'
-      });
-      return response;
-    } catch (error) {
-      console.error('Error exportando pedidos:', error);
-      throw error;
-    }
   }
 };

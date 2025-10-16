@@ -469,3 +469,6 @@ Si tienes dudas sobre algún cambio:
 **Desarrollado por:** AI Assistant (Claude)
 **Proyecto:** Fokuss CRM
 
+
+
+
