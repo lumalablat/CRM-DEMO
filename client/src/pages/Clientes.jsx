@@ -4,7 +4,7 @@ import Pagination from '../components/Pagination';
 import AdvancedFilters from '../components/AdvancedFilters';
 import EditClientModal from '../components/EditClientModal';
 import NewClientModal from '../components/NewClientModal';
-import { FiPlus, FiSearch, FiEdit, FiFilter, FiUsers, FiDownload, FiX, FiSend } from 'react-icons/fi';
+import { FiPlus, FiSearch, FiEdit, FiFilter, FiUsers, FiDownload, FiX, FiSend, FiFileText } from 'react-icons/fi';
 import { clientService } from '../services/api';
 
 // Componente para números animados
@@ -212,6 +212,26 @@ export default function Clientes() {
     } finally {
       // Finalizar estado de carga
       setSendingToSAG(null);
+    }
+  };
+
+  // Función para ver el PDF del RUT
+  const handleViewRUT = (rutPath) => {
+    if (rutPath) {
+      // La ruta ya incluye /uploads/, solo necesitamos agregar la URL base del servidor
+      const fullPath = `http://localhost:3000${rutPath}`;
+      console.log('🔍 Abriendo PDF:', fullPath);
+      
+      // Crear un enlace temporal para descargar/abrir el PDF
+      const link = document.createElement('a');
+      link.href = fullPath;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else {
+      alert('No hay un archivo RUT adjunto para este cliente.');
     }
   };
 
@@ -493,20 +513,20 @@ export default function Clientes() {
             <table className="table-modern w-full" style={{tableLayout: 'fixed', minWidth: '100%'}}>
                              <thead>
                  <tr>
-                   <th style={{width: '14%'}}>Cliente</th>
+                   <th style={{width: '18%'}}>Cliente</th>
+                   <th style={{width: '15%'}}>Acciones</th>
+                   <th style={{width: '15%'}}>Teléfono</th>
                    <th style={{width: '17%'}}>Correo</th>
                    <th style={{width: '12%'}}>Ciudad</th>
                    <th style={{width: '8%'}}>Naturaleza</th>
-                   <th style={{width: '12%'}}>Teléfono</th>
                    <th style={{width: '7%'}}>Estado</th>
-                   <th style={{width: '7%'}}>Fecha</th>
-                   <th style={{width: '23%'}}>Acciones</th>
+                   <th style={{width: '8%'}}>Fecha</th>
                  </tr>
                </thead>
               <tbody>
                 {clientes.filter(c => c && c.id).map((cliente) => (
                   <tr key={cliente.id}>
-                    <td style={{width: '14%'}}>
+                    <td style={{width: '18%'}}>
                       <div className="flex items-start">
                         <div className="w-7 h-7 min-w-[1.75rem] bg-gray-200 rounded-full flex items-center justify-center text-xs font-medium text-gray-700 mt-0.5">
                           {cliente.nombre ? cliente.nombre.charAt(0).toUpperCase() : 'N'}
@@ -519,6 +539,66 @@ export default function Clientes() {
                             ID: {cliente.id}
                           </div>
                         </div>
+                      </div>
+                    </td>
+                    <td style={{width: '15%'}}>
+                      <div className="flex items-center justify-start space-x-2">
+                        {/* Botón Editar - solo icono */}
+                        <div className="relative group">
+                          <button 
+                            onClick={() => handleEdit(cliente.id)}
+                            className="p-2 bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200" 
+                          >
+                            <FiEdit className="h-4 w-4" />
+                          </button>
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
+                            Editar cliente
+                          </div>
+                        </div>
+                        
+                        {/* Botón Ver RUT - solo se muestra si tiene RUT adjunto */}
+                        {cliente.rut && (
+                          <div className="relative group">
+                            <button 
+                              onClick={() => handleViewRUT(cliente.rut)}
+                              className="p-2 bg-purple-100 text-purple-700 hover:bg-purple-200 rounded-md transition-all duration-200"
+                            >
+                              <FiFileText className="h-4 w-4" />
+                            </button>
+                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
+                              Ver documento RUT
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Botón Enviar a SAG - solo se muestra si enviado_sag = 0 */}
+                        {cliente.enviado_sag === 0 && (
+                          <div className="relative group">
+                            <button 
+                              onClick={() => handleSendToSAG(cliente.id)}
+                              disabled={sendingToSAG === cliente.id}
+                              className={`p-2 rounded-md transition-all duration-200 ${
+                                sendingToSAG === cliente.id 
+                                  ? 'bg-gray-100 text-gray-500 cursor-not-allowed' 
+                                  : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
+                              }`}
+                            >
+                              {sendingToSAG === cliente.id ? (
+                                <div className="animate-spin rounded-full h-4 w-4 border-b border-gray-500"></div>
+                              ) : (
+                                <FiSend className="h-4 w-4" />
+                              )}
+                            </button>
+                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
+                              {sendingToSAG === cliente.id ? "Enviando a SAG..." : "Enviar cliente a SAG"}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                    <td style={{width: '15%'}}>
+                      <div className="text-sm text-gray-900">
+                        {cliente.telefono_principal || 'No especificado'}
                       </div>
                     </td>
                     <td style={{width: '17%'}}>
@@ -536,55 +616,12 @@ export default function Clientes() {
                         {cliente.naturaleza === 'N' ? 'Natural' : cliente.naturaleza === 'J' ? 'Jurídica' : cliente.naturaleza || 'No especificado'}
                       </div>
                     </td>
-                    <td style={{width: '12%'}}>
-                      <div className="text-sm text-gray-900 truncate">
-                        {cliente.telefono_principal || 'No especificado'}
-                      </div>
-                    </td>
                     <td style={{width: '7%'}}>
                       {getEstadoBadge(cliente.estado)}
                     </td>
-                    <td style={{width: '7%'}}>
+                    <td style={{width: '8%'}}>
                       <div className="text-xs text-gray-500">
                         {formatDate(cliente.created_at)}
-                      </div>
-                    </td>
-                    <td style={{width: '23%'}}>
-                      <div className="flex items-center justify-start space-x-2">
-                        <button 
-                          onClick={() => handleEdit(cliente.id)}
-                          className="px-2 py-1 text-xs bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200 flex items-center space-x-1" 
-                          title="Editar"
-                        >
-                          <FiEdit className="h-3 w-3" />
-                          <span>Editar</span>
-                        </button>
-                        
-                        {/* Botón Enviar a SAG - solo se muestra si enviado_sag = 0 */}
-                        {cliente.enviado_sag === 0 && (
-                          <button 
-                            onClick={() => handleSendToSAG(cliente.id)}
-                            disabled={sendingToSAG === cliente.id}
-                            className={`px-2 py-1 text-xs rounded-md transition-all duration-200 flex items-center space-x-1 ${
-                              sendingToSAG === cliente.id 
-                                ? 'bg-gray-100 text-gray-500 cursor-not-allowed' 
-                                : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
-                            }`}
-                            title={sendingToSAG === cliente.id ? "Enviando a SAG..." : "Enviar a SAG"}
-                          >
-                            {sendingToSAG === cliente.id ? (
-                              <>
-                                <div className="animate-spin rounded-full h-3 w-3 border-b border-gray-500"></div>
-                                <span>Enviando...</span>
-                              </>
-                            ) : (
-                              <>
-                                <FiSend className="h-3 w-3" />
-                                <span>Enviar a SAG</span>
-                              </>
-                            )}
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>

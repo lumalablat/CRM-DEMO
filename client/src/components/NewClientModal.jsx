@@ -26,8 +26,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
     digito_verificacion: '',
     telefono_principal: '',
     email: '',
-    envio_informacion: '',
-    habeas_data: '',
+    envio_informacion: '1',
     origen: '',
     
     // Datos Contables
@@ -105,8 +104,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         digito_verificacion: '',
         telefono_principal: '',
         email: '',
-        envio_informacion: '',
-        habeas_data: '',
+        envio_informacion: '1',
         origen: '',
         email_factura_electronica: '',
         es_retenedor_fuente: '',
@@ -274,6 +272,9 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
     }
     if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'El email no es válido';
+    }
+    if (!formData.envio_informacion) {
+      newErrors.envio_informacion = 'El envío de información es requerido';
     }
 
     // Validar caracteres especiales en nombres
@@ -715,33 +716,24 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Envío Información
+            Envío Información <span className="text-red-500">*</span>
           </label>
           <select
             value={formData.envio_informacion !== null && formData.envio_informacion !== undefined ? formData.envio_informacion.toString() : ''}
             onChange={(e) => handleInputChange('envio_informacion', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 ${
+              errors.envio_informacion ? 'border-red-500' : 'border-gray-300'
+            }`}
           >
             <option value="">Seleccionar</option>
             <option value="1">Sí</option>
             <option value="0">No</option>
           </select>
+          {errors.envio_informacion && (
+            <p className="mt-1 text-sm text-red-600">{errors.envio_informacion}</p>
+          )}
         </div>
         
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Habeas Data
-          </label>
-          <select
-            value={formData.habeas_data !== null && formData.habeas_data !== undefined ? formData.habeas_data.toString() : ''}
-            onChange={(e) => handleInputChange('habeas_data', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
-          >
-            <option value="">Seleccionar</option>
-            <option value="1">Sí</option>
-            <option value="0">No</option>
-          </select>
-        </div>
         
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">

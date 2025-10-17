@@ -370,7 +370,7 @@ export const uploadRUT = async (req, res) => {
     const datosMapeados = await mapearDatosConDB(datosExtraidos);
 
     // Agregar información del archivo
-    datosMapeados.archivo_rut = `/uploads/ruts/${req.file.filename}`;
+    datosMapeados.rut = `/uploads/ruts/${req.file.filename}`;
     datosMapeados.archivo_nombre = req.file.originalname;
 
     res.json({

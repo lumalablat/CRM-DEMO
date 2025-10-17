@@ -290,13 +290,8 @@ export async function createClient(req, res) {
       clientData.digito_verificacion = null;
     }
     
-    // 3. Campo tipo_documento: Obtener el nombre desde documents_types
-    if (clientData.tipo_documento) {
-      const [docType] = await query('SELECT nombre FROM documents_types WHERE tipo = ?', [clientData.tipo_documento]);
-      if (docType) {
-        clientData.tipo_documento = docType.nombre;
-      }
-    }
+    // 3. Campo tipo_documento: Ya viene como código desde el frontend (ej: 'C', 'NIT', etc.)
+    // (No necesita conversión - se guarda directamente el código)
     
     // 4. Campo tipo_tercero: Lógica basada en naturaleza
     if (clientData.naturaleza === 'J') {
@@ -319,7 +314,13 @@ export async function createClient(req, res) {
       }
     }
     
-    // 8. Campos de auditoría: Obtener usuario logueado del token
+    // 8. Campo forma_pago: Establecer siempre en 1
+    clientData.forma_pago = 1;
+    
+    // 9. Campo habeas_data: Establecer siempre en 1
+    clientData.habeas_data = 1;
+    
+    // 10. Campos de auditoría: Obtener usuario logueado del token
     if (req.user && req.user.id) {
       clientData.created_by = req.user.id;
       clientData.updated_by = req.user.id;
@@ -334,7 +335,7 @@ export async function createClient(req, res) {
       'forma_pago', 'es_retenedor_fuente', 'retencion_fuente', 'responsabilidad_fiscal',
       'precio_venta', 'url', 'habeas_data', 'iva', 'origen', 'estado',
       'tipo_cliente', 'cupo_maximo', 'genero', 'envio_informacion', 'estado_civil',
-      'fecha_nacimiento', 'edad', 'created_by', 'updated_by'
+      'fecha_nacimiento', 'edad', 'rut', 'created_by', 'updated_by'
     ];
     
     const filteredData = {};
@@ -436,13 +437,8 @@ export async function updateClient(req, res) {
       clientData.digito_verificacion = null;
     }
     
-    // 3. Campo tipo_documento: Obtener el nombre desde documents_types
-    if (clientData.tipo_documento) {
-      const [docType] = await query('SELECT nombre FROM documents_types WHERE tipo = ?', [clientData.tipo_documento]);
-      if (docType) {
-        clientData.tipo_documento = docType.nombre;
-      }
-    }
+    // 3. Campo tipo_documento: Ya viene como código desde el frontend (ej: 'C', 'NIT', etc.)
+    // (No necesita conversión - se guarda directamente el código)
     
     // 4. Campo tipo_tercero: Lógica basada en naturaleza
     if (clientData.naturaleza === 'J') {
@@ -465,7 +461,13 @@ export async function updateClient(req, res) {
       }
     }
     
-    // 8. Campos de auditoría: Obtener usuario logueado del token
+    // 8. Campo forma_pago: Establecer siempre en 1
+    clientData.forma_pago = 1;
+    
+    // 9. Campo habeas_data: Establecer siempre en 1
+    clientData.habeas_data = 1;
+    
+    // 10. Campos de auditoría: Obtener usuario logueado del token
     if (req.user && req.user.id) {
       clientData.updated_by = req.user.id;
     }
@@ -479,7 +481,7 @@ export async function updateClient(req, res) {
       'forma_pago', 'es_retenedor_fuente', 'retencion_fuente', 'responsabilidad_fiscal',
       'precio_venta', 'url', 'habeas_data', 'iva', 'origen', 'estado',
       'tipo_cliente', 'cupo_maximo', 'genero', 'envio_informacion', 'estado_civil',
-      'fecha_nacimiento', 'edad', 'created_by', 'updated_by'
+      'fecha_nacimiento', 'edad', 'rut', 'created_by', 'updated_by'
     ];
     
     const filteredData = {};

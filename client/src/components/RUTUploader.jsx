@@ -28,7 +28,14 @@ const RUTUploader = ({ onDataExtracted, onError }) => {
 
       if (result.success) {
         console.log('✅ RUT procesado exitosamente:', result.datos);
-        onDataExtracted(result.datos);
+        console.log('📁 Información del archivo:', result.archivo);
+        // Incluir información del archivo en los datos
+        const datosCompletos = {
+          ...result.datos,
+          rut: result.archivo.ruta,
+          archivo_nombre: result.archivo.nombre
+        };
+        onDataExtracted(datosCompletos);
         setError(null);
       } else {
         throw new Error(result.error || 'Error procesando el archivo');
