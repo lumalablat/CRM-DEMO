@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { FiX, FiSave, FiUser, FiCreditCard, FiBriefcase } from 'react-icons/fi';
+import { FiX, FiSave, FiUser, FiCreditCard, FiBriefcase, FiUpload } from 'react-icons/fi';
 import { clientService } from '../services/api';
+import RUTUploader from './RUTUploader';
 
 const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
   const [activeTab, setActiveTab] = useState(1);
@@ -37,7 +38,10 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
     iva: '',
     
     // Datos Comerciales
-    actividad_comercial: ''
+    actividad_comercial: '',
+    
+    // SAG
+    enviar_sag: false
   });
 
   // Estados para opciones de dropdowns
@@ -55,6 +59,31 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
 
 
   const [errors, setErrors] = useState({});
+  const [rutData, setRutData] = useState(null);
+
+  // Función para manejar datos extraídos del RUT
+  const handleRUTDataExtracted = (data) => {
+    console.log('📋 Datos extraídos del RUT:', data);
+    setRutData(data);
+    
+    // Actualizar el formulario con los datos extraídos
+    setFormData(prev => ({
+      ...prev,
+      ...data
+    }));
+
+    // Limpiar errores de validación
+    setErrors({});
+
+    // Mostrar mensaje de éxito
+    alert('RUT procesado exitosamente. Los campos se han actualizado automáticamente. Revisa y edita si es necesario.');
+  };
+
+  // Función para manejar errores del RUT
+  const handleRUTError = (error) => {
+    console.error('❌ Error procesando RUT:', error);
+    setRutData(null);
+  };
 
   // Cargar datos iniciales cuando se abre el modal
   useEffect(() => {
@@ -285,6 +314,31 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
       newErrors.email = 'El email no es válido';
     }
 
+    // Validaciones obligatorias para SAG
+    if (formData.enviar_sag) {
+      const sagRequiredFields = {
+        actividad_comercial: 'La actividad comercial es requerida para envío a SAG',
+        country_code: 'El país es requerido para envío a SAG',
+        department_code: 'El departamento es requerido para envío a SAG',
+        ciudad: 'La ciudad es requerida para envío a SAG',
+        naturaleza: 'La naturaleza es requerida para envío a SAG',
+        tipo_documento: 'El tipo de documento es requerido para envío a SAG',
+        documento: 'El documento es requerido para envío a SAG',
+        direccion: 'La dirección es requerida para envío a SAG',
+        telefono_principal: 'El teléfono es requerido para envío a SAG',
+        email: 'El correo es requerido para envío a SAG',
+        es_retenedor_fuente: 'Es retenedor fuente es requerido para envío a SAG',
+        responsabilidad_fiscal: 'La responsabilidad fiscal es requerida para envío a SAG',
+        email_factura_electronica: 'El correo de factura electrónica es requerido para envío a SAG'
+      };
+
+      Object.entries(sagRequiredFields).forEach(([field, message]) => {
+        if (!formData[field] || (typeof formData[field] === 'string' && !formData[field].trim())) {
+          newErrors[field] = message;
+        }
+      });
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -292,6 +346,35 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
   // Guardar cambios
   const handleSave = async () => {
     if (!validateForm()) {
+      // Mostrar mensaje específico si faltan campos para SAG
+      if (formData.enviar_sag) {
+        const sagErrors = Object.keys(errors).filter(field => 
+          ['actividad_comercial', 'country_code', 'department_code', 'ciudad', 'naturaleza', 
+           'tipo_documento', 'documento', 'direccion', 'telefono_principal', 'email', 
+           'es_retenedor_fuente', 'responsabilidad_fiscal', 'email_factura_electronica'].includes(field)
+        );
+        
+        if (sagErrors.length > 0) {
+          alert(`Para enviar el cliente a SAG, debe completar los siguientes campos obligatorios:\n\n${sagErrors.map(field => {
+            const fieldNames = {
+              'actividad_comercial': 'Actividad comercial',
+              'country_code': 'País',
+              'department_code': 'Departamento', 
+              'ciudad': 'Ciudad',
+              'naturaleza': 'Naturaleza',
+              'tipo_documento': 'Tipo de documento',
+              'documento': 'Documento',
+              'direccion': 'Dirección',
+              'telefono_principal': 'Teléfono',
+              'email': 'Correo',
+              'es_retenedor_fuente': 'Es retenedor fuente',
+              'responsabilidad_fiscal': 'Responsabilidad fiscal',
+              'email_factura_electronica': 'Correo factura electrónica'
+            };
+            return `• ${fieldNames[field] || field}`;
+          }).join('\n')}`);
+        }
+      }
       return;
     }
 
@@ -340,6 +423,18 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
   // Renderizar Pestaña 1: Información Cliente
   const renderInformacionCliente = () => (
     <div className="space-y-6">
+      {/* Uploader de RUT - movido al inicio */}
+      <div className="border-b pb-6">
+        <div className="flex items-center space-x-2 mb-4">
+          <FiUpload className="h-5 w-5 text-lime-600" />
+          <h3 className="text-lg font-medium text-gray-900">Actualizar con RUT</h3>
+        </div>
+        <RUTUploader 
+          onDataExtracted={handleRUTDataExtracted}
+          onError={handleRUTError}
+        />
+      </div>
+
       {/* Nombres */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
@@ -404,6 +499,100 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
         </div>
       </div>
 
+      {/* Tipo Documento, Documento y Dígito Verificación */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Tipo Documento {formData.enviar_sag && <span className="text-red-500">*</span>}
+          </label>
+          <select
+            value={formData.tipo_documento || ''}
+            onChange={(e) => handleInputChange('tipo_documento', e.target.value)}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 ${
+              errors.tipo_documento ? 'border-red-500' : 'border-gray-300'
+            }`}
+          >
+            <option value="">Seleccionar tipo</option>
+            {dropdownOptions.documentsTypes
+              .filter(type => type.tipo)
+              .map(type => (
+                <option key={type.tipo} value={type.tipo}>
+                  {type.nombre}
+                </option>
+              ))}
+          </select>
+          {errors.tipo_documento && (
+            <p className="mt-1 text-sm text-red-600">{errors.tipo_documento}</p>
+          )}
+        </div>
+        
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Documento *
+          </label>
+          <input
+            type="number"
+            value={formData.documento || ''}
+            onChange={(e) => handleInputChange('documento', e.target.value)}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 ${
+              errors.documento ? 'border-red-500' : 'border-gray-300'
+            }`}
+          />
+          {errors.documento && (
+            <p className="mt-1 text-sm text-red-600">{errors.documento}</p>
+          )}
+        </div>
+        
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Dígito Verificación
+          </label>
+          <input
+            type="number"
+            value={formData.digito_verificacion || ''}
+            onChange={(e) => handleInputChange('digito_verificacion', e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
+          />
+        </div>
+      </div>
+
+      {/* Teléfono y Correo */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Teléfono {formData.enviar_sag && <span className="text-red-500">*</span>}
+          </label>
+          <input
+            type="text"
+            value={formData.telefono_principal || ''}
+            onChange={(e) => handleInputChange('telefono_principal', e.target.value)}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 ${
+              errors.telefono_principal ? 'border-red-500' : 'border-gray-300'
+            }`}
+          />
+          {errors.telefono_principal && (
+            <p className="mt-1 text-sm text-red-600">{errors.telefono_principal}</p>
+          )}
+        </div>
+        
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Correo {formData.enviar_sag && <span className="text-red-500">*</span>}
+          </label>
+          <input
+            type="email"
+            value={formData.email || ''}
+            onChange={(e) => handleInputChange('email', e.target.value)}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 ${
+              errors.email ? 'border-red-500' : 'border-gray-300'
+            }`}
+          />
+          {errors.email && (
+            <p className="mt-1 text-sm text-red-600">{errors.email}</p>
+          )}
+        </div>
+      </div>
+
       {/* Género y Naturaleza */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
@@ -423,17 +612,22 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
         
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Naturaleza
+            Naturaleza {formData.enviar_sag && <span className="text-red-500">*</span>}
           </label>
           <select
             value={formData.naturaleza || ''}
             onChange={(e) => handleInputChange('naturaleza', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 ${
+              errors.naturaleza ? 'border-red-500' : 'border-gray-300'
+            }`}
           >
             <option value="">Seleccionar naturaleza</option>
             <option value="N">Natural</option>
             <option value="J">Jurídica</option>
           </select>
+          {errors.naturaleza && (
+            <p className="mt-1 text-sm text-red-600">{errors.naturaleza}</p>
+          )}
         </div>
       </div>
 
@@ -509,89 +703,6 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
         />
       </div>
 
-      {/* Documento */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Tipo Documento
-          </label>
-          <select
-            value={formData.tipo_documento || ''}
-            onChange={(e) => handleInputChange('tipo_documento', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
-          >
-            <option value="">Seleccionar tipo</option>
-            {dropdownOptions.documentsTypes
-              .filter(type => type.tipo)
-              .map(type => (
-                <option key={type.tipo} value={type.tipo}>
-                  {type.nombre}
-                </option>
-              ))}
-          </select>
-        </div>
-        
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Documento *
-          </label>
-          <input
-            type="number"
-            value={formData.documento || ''}
-            onChange={(e) => handleInputChange('documento', e.target.value)}
-            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 ${
-              errors.documento ? 'border-red-500' : 'border-gray-300'
-            }`}
-          />
-          {errors.documento && (
-            <p className="mt-1 text-sm text-red-600">{errors.documento}</p>
-          )}
-        </div>
-        
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Dígito Verificación
-          </label>
-          <input
-            type="number"
-            value={formData.digito_verificacion || ''}
-            onChange={(e) => handleInputChange('digito_verificacion', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
-          />
-        </div>
-      </div>
-
-      {/* Contacto */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Teléfono
-          </label>
-          <input
-            type="text"
-            value={formData.telefono_principal || ''}
-            onChange={(e) => handleInputChange('telefono_principal', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
-          />
-        </div>
-        
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Correo *
-          </label>
-          <input
-            type="email"
-            value={formData.email || ''}
-            onChange={(e) => handleInputChange('email', e.target.value)}
-            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 ${
-              errors.email ? 'border-red-500' : 'border-gray-300'
-            }`}
-          />
-          {errors.email && (
-            <p className="mt-1 text-sm text-red-600">{errors.email}</p>
-          )}
-        </div>
-      </div>
 
       {/* Opciones adicionales */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -643,6 +754,7 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
           </select>
         </div>
       </div>
+
     </div>
   );
 
@@ -738,12 +850,14 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
     <div className="space-y-6">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          Actividad Comercial
+          Actividad Comercial {formData.enviar_sag && <span className="text-red-500">*</span>}
         </label>
         <select
           value={formData.actividad_comercial || ''}
           onChange={(e) => handleInputChange('actividad_comercial', e.target.value)}
-          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500"
+          className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-lime-500 ${
+            errors.actividad_comercial ? 'border-red-500' : 'border-gray-300'
+          }`}
         >
           <option value="">Seleccionar actividad</option>
           {dropdownOptions.actividadesComerciales && Array.isArray(dropdownOptions.actividadesComerciales) && dropdownOptions.actividadesComerciales.map(actividad => (
@@ -752,6 +866,28 @@ const EditClientModal = ({ isOpen, onClose, clientId, onClientUpdated }) => {
             </option>
           ))}
         </select>
+        {errors.actividad_comercial && (
+          <p className="mt-1 text-sm text-red-600">{errors.actividad_comercial}</p>
+        )}
+      </div>
+
+      {/* Checkbox para envío a SAG */}
+      <div className="border-t pt-6">
+        <div className="flex items-center space-x-3">
+          <input
+            type="checkbox"
+            id="enviar_sag_edit"
+            checked={formData.enviar_sag}
+            onChange={(e) => handleInputChange('enviar_sag', e.target.checked)}
+            className="h-4 w-4 text-lime-600 focus:ring-lime-500 border-gray-300 rounded"
+          />
+          <label htmlFor="enviar_sag_edit" className="text-sm font-medium text-gray-700">
+            Enviar cliente a SAG
+          </label>
+        </div>
+        <p className="mt-2 text-sm text-gray-500">
+          Al marcar esta opción, los campos marcados con * se vuelven obligatorios para el envío a SAG.
+        </p>
       </div>
     </div>
   );

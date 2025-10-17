@@ -66,6 +66,9 @@ app.use(morgan('dev'));
 // Serve static files from the React build
 app.use(express.static(path.join(__dirname, '../client/dist')));
 
+// Serve uploaded files
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api', apiRoutes);
 

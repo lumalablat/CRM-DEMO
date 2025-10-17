@@ -21,6 +21,7 @@ import sagQueryRoutes from './sagQuery.routes.js';
 import cleanupRoutes from './cleanup.routes.js';
 import dashboardRoutes from './dashboard.routes.js';
 import gestionPedidosRoutes from './gestionPedidos.routes.js';
+import rutProcessorRoutes from './rutProcessor.routes.js';
 
 const router = express.Router();
 
@@ -46,5 +47,6 @@ router.use('/sag', sagIntegrationRoutes);
 router.use('/sag-query', sagQueryRoutes);
 router.use('/cleanup', cleanupRoutes);
 router.use('/gestion-pedidos', gestionPedidosRoutes);
+router.use('/rut', rutProcessorRoutes);
 
 export default router;
