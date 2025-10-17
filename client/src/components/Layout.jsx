@@ -65,7 +65,7 @@ export default function Layout() {
 
         {/* Page content */}
         <main className="main-body overflow-x-hidden">
-          <div className="w-full px-6 max-w-full">
+          <div className="w-full max-w-full">
             <Outlet />
           </div>
         </main>

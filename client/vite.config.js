@@ -29,11 +29,11 @@ export default defineConfig({
   // Servidor de desarrollo
   server: {
     port: 5173,
-    host: true,
+    host: '0.0.0.0', // Permitir conexiones desde cualquier IP
     strictPort: true, // Falla si el puerto está ocupado en lugar de cambiar
     proxy: {
       '/api': {
-        target: process.env.VITE_API_URL || 'http://localhost:3000',
+        target: process.env.VITE_API_URL || 'http://192.168.1.8:3000',
         changeOrigin: true,
         secure: false
       }

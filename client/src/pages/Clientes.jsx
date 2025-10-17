@@ -4,6 +4,7 @@ import Pagination from '../components/Pagination';
 import AdvancedFilters from '../components/AdvancedFilters';
 import EditClientModal from '../components/EditClientModal';
 import NewClientModal from '../components/NewClientModal';
+import PhoneDisplay from '../components/PhoneDisplay';
 import { FiPlus, FiSearch, FiEdit, FiFilter, FiUsers, FiDownload, FiX, FiSend, FiFileText } from 'react-icons/fi';
 import { clientService } from '../services/api';
 
@@ -510,11 +511,12 @@ export default function Clientes() {
               </p>
             </div>
           ) : (
-            <table className="table-modern w-full" style={{tableLayout: 'fixed', minWidth: '100%'}}>
+            <div className="overflow-x-auto">
+              <table className="table-modern w-full" style={{tableLayout: 'auto', minWidth: '800px'}}>
                              <thead>
                  <tr>
                    <th style={{width: '18%'}}>Cliente</th>
-                   <th style={{width: '15%'}}>Acciones</th>
+                   <th style={{width: '18%', minWidth: '120px'}}>Acciones</th>
                    <th style={{width: '15%'}}>Teléfono</th>
                    <th style={{width: '17%'}}>Correo</th>
                    <th style={{width: '12%'}}>Ciudad</th>
@@ -541,7 +543,7 @@ export default function Clientes() {
                         </div>
                       </div>
                     </td>
-                    <td style={{width: '15%'}}>
+                    <td style={{width: '18%', minWidth: '120px'}}>
                       <div className="flex items-center justify-start space-x-2">
                         {/* Botón Editar - solo icono */}
                         <div className="relative group">
@@ -597,9 +599,10 @@ export default function Clientes() {
                       </div>
                     </td>
                     <td style={{width: '15%'}}>
-                      <div className="text-sm text-gray-900">
-                        {cliente.telefono_principal || 'No especificado'}
-                      </div>
+                      <PhoneDisplay 
+                        phoneNumber={cliente.telefono_principal}
+                        customerName={cliente.nombre}
+                      />
                     </td>
                     <td style={{width: '17%'}}>
                       <div className="text-sm text-gray-900 email-cell">
@@ -628,10 +631,12 @@ export default function Clientes() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
+      </div>
 
-        {/* Pagination */}
+      {/* Pagination */}
         {!loading && clientes.length > 0 && (
           <Pagination
             currentPage={pagination.page}
@@ -642,7 +647,6 @@ export default function Clientes() {
             loading={isSearching}
           />
         )}
-      </div>
 
       {/* Modal de Edición */}
       <EditClientModal

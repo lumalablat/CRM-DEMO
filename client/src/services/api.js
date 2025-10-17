@@ -7,8 +7,13 @@ const getBaseURL = () => {
     return `${import.meta.env.VITE_API_URL}/api`;
   }
   
-  // En desarrollo, usar localhost
+  // En desarrollo, detectar si estamos accediendo desde IP de red
   if (import.meta.env.DEV) {
+    // Si la URL actual contiene una IP de red, usar esa IP para la API
+    if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      return `http://${window.location.hostname}:3000/api`;
+    }
+    // Si es localhost, usar localhost
     return 'http://localhost:3000/api';
   }
   

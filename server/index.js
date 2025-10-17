@@ -19,6 +19,8 @@ const app = express();
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
+  'http://192.168.1.8:5173', // IP de red para acceso móvil
+  'http://192.168.1.8:3000', // IP de red para API móvil
   process.env.FRONTEND_URL,
 ].filter(Boolean); // Elimina valores undefined
 
@@ -80,8 +82,9 @@ app.get('*', (req, res) => {
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
+  console.log(`🌐 Network access: http://192.168.1.8:${PORT}`);
   
   // Iniciar programador de limpieza automática
   cleanupScheduler.start();

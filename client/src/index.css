@@ -82,6 +82,7 @@ html {
   line-height: 1.5;
   overflow-x: hidden;
   max-width: 100vw;
+  width: 100%;
 }
 
 body {
@@ -93,6 +94,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
   max-width: 100vw;
+  width: 100%;
+}
+
+/* Ensure all containers respect viewport width */
+* {
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 /* ============================================
@@ -500,6 +508,93 @@ body {
   
   .card-body-modern {
     padding: var(--spacing-md);
+  }
+  
+  /* Mobile Layout Adjustments */
+  .main-content {
+    margin-left: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+  
+  .main-content.main-content-collapsed {
+    margin-left: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+  
+  .main-header {
+    padding: var(--spacing-sm) var(--spacing-md);
+  }
+  
+  .main-body {
+    padding: var(--spacing-sm);
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+/* Extra small mobile devices */
+@media (max-width: 480px) {
+  .main-header {
+    padding: var(--spacing-xs) var(--spacing-sm);
+  }
+  
+  .main-body {
+    padding: var(--spacing-xs);
+  }
+  
+  .table-modern {
+    font-size: var(--font-size-xs);
+  }
+  
+  .table-modern th,
+  .table-modern td {
+    padding: var(--spacing-xs) var(--spacing-sm);
+  }
+  
+  /* Make table responsive on mobile */
+  .table-modern {
+    table-layout: auto !important;
+    min-width: 800px !important;
+  }
+  
+  .table-modern th,
+  .table-modern td {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  
+  /* Make actions column wider on mobile */
+  .table-modern th:nth-child(2),
+  .table-modern td:nth-child(2) {
+    min-width: 120px !important;
+    width: 120px !important;
+  }
+  
+  /* Horizontal scroll container for tables */
+  .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  
+  .overflow-x-auto::-webkit-scrollbar {
+    height: 8px;
+  }
+  
+  .overflow-x-auto::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 4px;
+  }
+  
+  .overflow-x-auto::-webkit-scrollbar-thumb {
+    background: var(--color-light-gray);
+    border-radius: 4px;
+  }
+  
+  .overflow-x-auto::-webkit-scrollbar-thumb:hover {
+    background: var(--color-dark-gray);
   }
 }
 
