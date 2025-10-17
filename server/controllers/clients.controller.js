@@ -320,7 +320,13 @@ export async function createClient(req, res) {
     // 9. Campo habeas_data: Establecer siempre en 1
     clientData.habeas_data = 1;
     
-    // 10. Campos de auditoría: Obtener usuario logueado del token
+    // 10. Campos predeterminados para nuevos clientes
+    clientData.precio_venta = 1;
+    clientData.iva = 1;
+    clientData.tipo_cliente = 101;
+    clientData.cupo_maximo = 9999999999;
+    
+    // 11. Campos de auditoría: Obtener usuario logueado del token
     if (req.user && req.user.id) {
       clientData.created_by = req.user.id;
       clientData.updated_by = req.user.id;
@@ -467,7 +473,13 @@ export async function updateClient(req, res) {
     // 9. Campo habeas_data: Establecer siempre en 1
     clientData.habeas_data = 1;
     
-    // 10. Campos de auditoría: Obtener usuario logueado del token
+    // 10. Campos predeterminados para actualización de clientes
+    clientData.precio_venta = 1;
+    clientData.iva = 1;
+    clientData.tipo_cliente = 101;
+    clientData.cupo_maximo = 9999999999;
+    
+    // 11. Campos de auditoría: Obtener usuario logueado del token
     if (req.user && req.user.id) {
       clientData.updated_by = req.user.id;
     }
@@ -978,6 +990,128 @@ export async function sendClientToSAG(req, res) {
 
   } catch (error) {
     console.error('❌ Error en sendClientToSAG:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error interno del servidor',
+      error: error.message
+    });
+  }
+}
+
+// Verificar si un cliente puede ser eliminado
+export async function canDeleteClient(req, res) {
+  try {
+    const { id } = req.params;
+    
+    // Verificar si tiene cotizaciones asociadas
+    const quotesCount = await query(`
+      SELECT COUNT(*) as count 
+      FROM quotes 
+      WHERE client_id = ?
+    `, [id]);
+    
+    // Verificar si tiene pedidos asociados
+    const ordersCount = await query(`
+      SELECT COUNT(*) as count 
+      FROM orders 
+      WHERE client_id = ?
+    `, [id]);
+    
+    const canDelete = quotesCount[0].count === 0 && ordersCount[0].count === 0;
+    
+    res.json({
+      success: true,
+      canDelete,
+      quotesCount: quotesCount[0].count,
+      ordersCount: ordersCount[0].count,
+      reason: canDelete ? null : (quotesCount[0].count > 0 ? 'cotizaciones' : 'pedidos')
+    });
+    
+  } catch (error) {
+    console.error('❌ Error verificando si se puede eliminar cliente:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error interno del servidor',
+      error: error.message
+    });
+  }
+}
+
+// Eliminar cliente (solo si no tiene cotizaciones o pedidos asociados)
+export async function deleteClient(req, res) {
+  try {
+    const { id } = req.params;
+    
+    console.log(`🗑️ Intentando eliminar cliente ID: ${id}`);
+    
+    // Verificar que el cliente existe
+    const [client] = await query('SELECT id, nombre FROM clients WHERE id = ?', [id]);
+    if (!client) {
+      return res.status(404).json({
+        success: false,
+        message: 'Cliente no encontrado'
+      });
+    }
+    
+    // Verificar si tiene cotizaciones asociadas
+    const quotesCount = await query(`
+      SELECT COUNT(*) as count 
+      FROM quotes 
+      WHERE client_id = ?
+    `, [id]);
+    
+    if (quotesCount[0].count > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No se puede eliminar el cliente porque tiene cotizaciones asociadas',
+        canDelete: false,
+        reason: 'cotizaciones'
+      });
+    }
+    
+    // Verificar si tiene pedidos asociados
+    const ordersCount = await query(`
+      SELECT COUNT(*) as count 
+      FROM orders 
+      WHERE client_id = ?
+    `, [id]);
+    
+    if (ordersCount[0].count > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No se puede eliminar el cliente porque tiene pedidos asociados',
+        canDelete: false,
+        reason: 'pedidos'
+      });
+    }
+    
+    // Si llegamos aquí, el cliente se puede eliminar
+    // Realizar eliminación física (hard delete)
+    const result = await query(`
+      DELETE FROM clients 
+      WHERE id = ?
+    `, [id]);
+    
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Cliente no encontrado'
+      });
+    }
+    
+    console.log(`✅ Cliente ${client.nombre} (ID: ${id}) eliminado físicamente de la base de datos`);
+    
+    res.json({
+      success: true,
+      message: 'Cliente eliminado exitosamente',
+      deletedClient: {
+        id: client.id,
+        nombre: client.nombre
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ Error eliminando cliente:', error);
     res.status(500).json({
       success: false,
       message: 'Error interno del servidor',

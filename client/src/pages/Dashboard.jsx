@@ -200,7 +200,7 @@ export default function Dashboard() {
   return (
     <div className="fade-in">
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-8 md:hidden">
         <h1 className="text-3xl font-bold text-[#00312D] mb-2">Dashboard de Ventas</h1>
         <p className="text-gray-600 text-lg">
           Seguimiento del flujo completo: Cotizaciones → Pedidos → Pagos

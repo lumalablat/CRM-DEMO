@@ -13,7 +13,7 @@
 Ejecuta este comando SQL en tu base de datos MySQL:
 
 ```sql
-USE crm_sistema;
+USE fokuss;
 
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
   id INT PRIMARY KEY AUTO_INCREMENT,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 
 O ejecuta el archivo SQL:
 ```bash
-mysql -u root -p crm_sistema < database/password_reset_table.sql
+mysql -u root -p fokuss < database/password_reset_table.sql
 ```
 
 ## ⚙️ Configuración del Servidor
@@ -49,7 +49,7 @@ cp .env.example .env
 DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=tu_password_mysql
-DB_NAME=crm_sistema
+DB_NAME=fokuss
 
 # JWT Configuration
 JWT_SECRET=tu_jwt_secret_super_seguro_aqui

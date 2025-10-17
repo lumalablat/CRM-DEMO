@@ -94,7 +94,9 @@ export const clientService = {
   getTiposRespFiscal: () => api.get('/clients/tipos-resp-fiscal'),
   getCostCenters: () => api.get('/clients/cost-centers'),
   getActividadesComerciales: () => api.get('/clients/actividades-comerciales'),
-  sendClientToSAG: (id) => api.post(`/clients/${id}/send-to-sag`)
+  sendClientToSAG: (id) => api.post(`/clients/${id}/send-to-sag`),
+  canDeleteClient: (id) => api.get(`/clients/${id}/can-delete`),
+  deleteClient: (id) => api.delete(`/clients/${id}`)
 };
 
 export { api };

@@ -5,6 +5,8 @@ import {
   getClient, 
   createClient, 
   updateClient, 
+  deleteClient,
+  canDeleteClient,
   getCities,
   exportClients,
   getCountries,
@@ -43,8 +45,10 @@ router.get('/cost-centers', getCostCenters);
 router.get('/actividades-comerciales', getActividadesComerciales);
 
 router.get('/:id', getClient);
+router.get('/:id/can-delete', canDeleteClient);
 router.post('/', createClient);
 router.put('/:id', updateClient);
+router.delete('/:id', deleteClient);
 router.post('/:id/send-to-sag', sendClientToSAG);
 
 export default router;

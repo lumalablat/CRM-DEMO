@@ -232,7 +232,7 @@ export default function SagLogs() {
   return (
     <div className="fade-in">
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-8 md:hidden">
         <div className="flex justify-between items-center">
           <div>
             <h1 className="text-3xl font-bold text-[#00312D] mb-2">Logs de Integración SAG</h1>

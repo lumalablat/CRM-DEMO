@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Breadcrumb from '../components/Breadcrumb';
 import Pagination from '../components/Pagination';
 import AdvancedFilters from '../components/AdvancedFilters';
 import EditClientModal from '../components/EditClientModal';
 import NewClientModal from '../components/NewClientModal';
 import PhoneDisplay from '../components/PhoneDisplay';
-import { FiPlus, FiSearch, FiEdit, FiFilter, FiUsers, FiDownload, FiX, FiSend, FiFileText } from 'react-icons/fi';
+import { FiPlus, FiSearch, FiEdit, FiFilter, FiUsers, FiDownload, FiX, FiSend, FiFileText, FiTrash2 } from 'react-icons/fi';
 import { clientService } from '../services/api';
 
 // Componente para números animados
@@ -47,6 +48,14 @@ export default function Clientes() {
   });
   const [isExporting, setIsExporting] = useState(false);
   const [sendingToSAG, setSendingToSAG] = useState(null); // Para trackear qué cliente se está enviando
+  const [deletingClient, setDeletingClient] = useState(null); // Para trackear qué cliente se está eliminando
+  const [clientCanDelete, setClientCanDelete] = useState({}); // Para almacenar qué clientes pueden ser eliminados
+  
+  // Estados para tooltip
+  const [showTooltip, setShowTooltip] = useState(false);
+  const [tooltipText, setTooltipText] = useState('');
+  const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0 });
+  const buttonRef = useRef(null);
   
   // Estado para controlar cuando mostrar indicadores como "filtrado"
   const [hasActiveSearch, setHasActiveSearch] = useState(false);
@@ -115,6 +124,17 @@ export default function Clientes() {
   useEffect(() => {
     fetchClients();
   }, []);
+
+  // Verificar qué clientes pueden ser eliminados cuando se cargan los datos
+  useEffect(() => {
+    if (clientes.length > 0) {
+      clientes.forEach(cliente => {
+        if (cliente.id && clientCanDelete[cliente.id] === undefined) {
+          checkCanDeleteClient(cliente.id);
+        }
+      });
+    }
+  }, [clientes]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -216,6 +236,70 @@ export default function Clientes() {
     }
   };
 
+  // Función para verificar si un cliente puede ser eliminado
+  const checkCanDeleteClient = async (clientId) => {
+    try {
+      const response = await clientService.canDeleteClient(clientId);
+      if (response.data.success) {
+        setClientCanDelete(prev => ({
+          ...prev,
+          [clientId]: response.data.canDelete
+        }));
+      }
+    } catch (error) {
+      console.error('Error verificando si se puede eliminar cliente:', error);
+      setClientCanDelete(prev => ({
+        ...prev,
+        [clientId]: false
+      }));
+    }
+  };
+
+  // Función para manejar el tooltip
+  const handleTooltipShow = (text, buttonElement) => {
+    if (buttonElement) {
+      const rect = buttonElement.getBoundingClientRect();
+      setTooltipPos({
+        top: rect.top - 40, // 40px arriba del botón
+        left: rect.left + rect.width / 2, // centrado
+      });
+    }
+    setTooltipText(text);
+    setShowTooltip(true);
+  };
+
+  const handleTooltipHide = () => {
+    setShowTooltip(false);
+  };
+
+  // Función para eliminar cliente
+  const handleDeleteClient = async (clientId) => {
+    try {
+      const confirmed = window.confirm('¿Estás seguro de que deseas eliminar este cliente? Esta acción no se puede deshacer.');
+      if (!confirmed) return;
+
+      // Iniciar estado de carga
+      setDeletingClient(clientId);
+
+      const response = await clientService.deleteClient(clientId);
+      
+      if (response.data.success) {
+        alert('Cliente eliminado exitosamente');
+        // Recargar la lista de clientes (esto también actualiza las estadísticas)
+        fetchClients(pagination.page, searchTerm, advancedFilters);
+      } else {
+        alert('Error al eliminar cliente: ' + response.data.message);
+      }
+    } catch (error) {
+      console.error('Error eliminando cliente:', error);
+      const errorMessage = error.response?.data?.message || error.message;
+      alert('Error al eliminar cliente: ' + errorMessage);
+    } finally {
+      // Finalizar estado de carga
+      setDeletingClient(null);
+    }
+  };
+
   // Función para ver el PDF del RUT
   const handleViewRUT = (rutPath) => {
     if (rutPath) {
@@ -313,7 +397,7 @@ export default function Clientes() {
         />
         
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mt-4">
-          <div>
+          <div className="md:hidden">
             <h1 className="text-2xl font-bold text-gray-900">Clientes</h1>
             <p className="text-gray-600 mt-1">Gestiona todos los clientes de tu sistema</p>
           </div>
@@ -511,7 +595,7 @@ export default function Clientes() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" style={{overflowY: 'visible', overflow: 'visible'}}>
               <table className="table-modern w-full" style={{tableLayout: 'auto', minWidth: '800px'}}>
                              <thead>
                  <tr>
@@ -521,7 +605,6 @@ export default function Clientes() {
                    <th style={{width: '17%'}}>Correo</th>
                    <th style={{width: '12%'}}>Ciudad</th>
                    <th style={{width: '8%'}}>Naturaleza</th>
-                   <th style={{width: '7%'}}>Estado</th>
                    <th style={{width: '8%'}}>Fecha</th>
                  </tr>
                </thead>
@@ -544,17 +627,20 @@ export default function Clientes() {
                       </div>
                     </td>
                     <td style={{width: '18%', minWidth: '120px'}}>
-                      <div className="flex items-center justify-start space-x-2">
+                      <div className="flex items-center justify-start space-x-1">
                         {/* Botón Editar - solo icono */}
                         <div className="relative group">
                           <button 
+                            ref={buttonRef}
                             onClick={() => handleEdit(cliente.id)}
-                            className="p-2 bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200" 
+                            onMouseEnter={(e) => handleTooltipShow('Editar', e.currentTarget)}
+                            onMouseLeave={handleTooltipHide}
+                            className="p-1 bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200" 
                           >
                             <FiEdit className="h-4 w-4" />
                           </button>
-                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
-                            Editar cliente
+                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-[9999] min-w-max">
+                            Editar
                           </div>
                         </div>
                         
@@ -563,12 +649,14 @@ export default function Clientes() {
                           <div className="relative group">
                             <button 
                               onClick={() => handleViewRUT(cliente.rut)}
-                              className="p-2 bg-purple-100 text-purple-700 hover:bg-purple-200 rounded-md transition-all duration-200"
+                              onMouseEnter={(e) => handleTooltipShow('Ver RUT', e.currentTarget)}
+                              onMouseLeave={handleTooltipHide}
+                              className="p-1 bg-purple-100 text-purple-700 hover:bg-purple-200 rounded-md transition-all duration-200"
                             >
                               <FiFileText className="h-4 w-4" />
                             </button>
-                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
-                              Ver documento RUT
+                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-[9999] min-w-max">
+                              Ver RUT
                             </div>
                           </div>
                         )}
@@ -579,7 +667,9 @@ export default function Clientes() {
                             <button 
                               onClick={() => handleSendToSAG(cliente.id)}
                               disabled={sendingToSAG === cliente.id}
-                              className={`p-2 rounded-md transition-all duration-200 ${
+                              onMouseEnter={(e) => handleTooltipShow(sendingToSAG === cliente.id ? 'Enviando...' : 'Enviar a SAG', e.currentTarget)}
+                              onMouseLeave={handleTooltipHide}
+                              className={`p-1 rounded-md transition-all duration-200 ${
                                 sendingToSAG === cliente.id 
                                   ? 'bg-gray-100 text-gray-500 cursor-not-allowed' 
                                   : 'bg-blue-100 text-blue-700 hover:bg-blue-200'
@@ -591,8 +681,34 @@ export default function Clientes() {
                                 <FiSend className="h-4 w-4" />
                               )}
                             </button>
-                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
-                              {sendingToSAG === cliente.id ? "Enviando a SAG..." : "Enviar cliente a SAG"}
+                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-[9999] min-w-max">
+                              {sendingToSAG === cliente.id ? "Enviando..." : "Enviar a SAG"}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Botón Eliminar - solo se muestra si el cliente puede ser eliminado */}
+                        {clientCanDelete[cliente.id] === true && (
+                          <div className="relative group">
+                            <button 
+                              onClick={() => handleDeleteClient(cliente.id)}
+                              disabled={deletingClient === cliente.id}
+                              onMouseEnter={(e) => handleTooltipShow(deletingClient === cliente.id ? 'Eliminando...' : 'Eliminar', e.currentTarget)}
+                              onMouseLeave={handleTooltipHide}
+                              className={`p-1 rounded-md transition-all duration-200 ${
+                                deletingClient === cliente.id 
+                                  ? 'bg-gray-100 text-gray-500 cursor-not-allowed' 
+                                  : 'bg-red-100 text-red-700 hover:bg-red-200'
+                              }`}
+                            >
+                              {deletingClient === cliente.id ? (
+                                <div className="animate-spin rounded-full h-4 w-4 border-b border-gray-500"></div>
+                              ) : (
+                                <FiTrash2 className="h-4 w-4" />
+                              )}
+                            </button>
+                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-[9999] min-w-max">
+                              {deletingClient === cliente.id ? "Eliminando..." : "Eliminar"}
                             </div>
                           </div>
                         )}
@@ -618,9 +734,6 @@ export default function Clientes() {
                       <div className="text-sm text-gray-900 truncate">
                         {cliente.naturaleza === 'N' ? 'Natural' : cliente.naturaleza === 'J' ? 'Jurídica' : cliente.naturaleza || 'No especificado'}
                       </div>
-                    </td>
-                    <td style={{width: '7%'}}>
-                      {getEstadoBadge(cliente.estado)}
                     </td>
                     <td style={{width: '8%'}}>
                       <div className="text-xs text-gray-500">
@@ -662,6 +775,21 @@ export default function Clientes() {
         onClose={handleCloseNewModal}
         onClientCreated={handleClientCreated}
       />
+
+      {/* Portal del Tooltip */}
+      {showTooltip && createPortal(
+        <div 
+          className="fixed bg-gray-900 text-white px-3 py-2 rounded-md text-sm whitespace-nowrap shadow-lg z-[9999]"
+          style={{
+            top: `${tooltipPos.top}px`,
+            left: `${tooltipPos.left}px`,
+            transform: 'translateX(-50%)',
+          }}
+        >
+          {tooltipText}
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

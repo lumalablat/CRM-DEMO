@@ -8,7 +8,7 @@ async function addDescuentoField() {
     const checkField = `
       SELECT COLUMN_NAME 
       FROM INFORMATION_SCHEMA.COLUMNS 
-      WHERE TABLE_SCHEMA = 'crm_sistema' 
+      WHERE TABLE_SCHEMA = 'fokuss' 
       AND TABLE_NAME = 'products_quotes' 
       AND COLUMN_NAME = 'descuento'
     `;

@@ -72,7 +72,7 @@ export default function GestionPedidos() {
   return (
     <div className="w-full">
       {/* Header de la página - integrado con el header principal */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4 -mx-6 -mt-6 mb-6">
+      <div className="bg-white border-b border-gray-200 px-6 py-4 -mx-6 -mt-6 mb-6 md:hidden">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold text-gray-900">Gestión de Pedidos</h1>

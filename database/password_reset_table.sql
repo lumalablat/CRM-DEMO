@@ -1,5 +1,5 @@
 -- Script para crear la tabla de tokens de recuperación de contraseña
-USE crm_sistema;
+USE fokuss;
 
 -- Password Reset Tokens table
 CREATE TABLE IF NOT EXISTS password_reset_tokens (

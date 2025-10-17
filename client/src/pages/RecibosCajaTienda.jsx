@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { cashReceiptsStoreService } from '../services/cashReceiptsStoreService';
 import { toast } from 'react-hot-toast';
@@ -65,6 +66,12 @@ export default function RecibosCajaTienda() {
     totalItems: 0,
     itemsPerPage: 10
   });
+  
+  // Estados para tooltip
+  const [showTooltip, setShowTooltip] = useState(false);
+  const [tooltipText, setTooltipText] = useState('');
+  const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0 });
+  const buttonRef = useRef(null);
 
   const [filters, setFilters] = useState({
     asesor: [],
@@ -186,6 +193,23 @@ export default function RecibosCajaTienda() {
     } finally {
       setIsSearching(false);
     }
+  };
+
+  // Función para manejar el tooltip
+  const handleTooltipShow = (text, buttonElement) => {
+    if (buttonElement) {
+      const rect = buttonElement.getBoundingClientRect();
+      setTooltipPos({
+        top: rect.top - 40, // 40px arriba del botón
+        left: rect.left + rect.width / 2, // centrado
+      });
+    }
+    setTooltipText(text);
+    setShowTooltip(true);
+  };
+
+  const handleTooltipHide = () => {
+    setShowTooltip(false);
   };
 
   // Funciones para filtros avanzados
@@ -382,6 +406,12 @@ export default function RecibosCajaTienda() {
 
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-8">
+      {/* Título móvil */}
+      <div className="mb-8 md:hidden">
+        <h1 className="text-2xl font-bold text-gray-900">Recibos de Caja Tienda</h1>
+        <p className="text-gray-600 mt-1">Gestión de recibos de caja de la tienda</p>
+      </div>
+
       {/* Action Buttons */}
       <div className="mb-8 flex justify-end space-x-3">
         <button 
@@ -596,7 +626,7 @@ export default function RecibosCajaTienda() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     No. Recibo
                   </th>
-                  <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
+                  <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style={{width: '18%', minWidth: '120px'}}>
                     Acciones
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-48">
@@ -631,27 +661,23 @@ export default function RecibosCajaTienda() {
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                       {recibo.consecutivo || `#${recibo.id}`}
                     </td>
-                    <td className="px-2 py-4 whitespace-nowrap text-center text-sm font-medium w-24">
+                    <td className="px-2 py-4 whitespace-nowrap text-center text-sm font-medium" style={{width: '18%', minWidth: '120px'}}>
                       <div className="flex justify-center space-x-1">
                         <button
                           onClick={() => toast.info('Función de editar en desarrollo')}
-                          className="p-2 text-green-700 hover:bg-green-100 rounded-md transition-all duration-200 group relative"
-                          title="Editar recibo"
+                          onMouseEnter={(e) => handleTooltipShow('Editar', e.currentTarget)}
+                          onMouseLeave={handleTooltipHide}
+                          className="p-1 bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200"
                         >
                           <FiEdit3 className="h-4 w-4" />
-                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
-                            Editar
-                          </div>
                         </button>
                         <button
                           onClick={() => toast.info('Función de enviar a SAG en desarrollo')}
-                          className="p-2 text-purple-700 hover:bg-purple-100 rounded-md transition-all duration-200 group relative"
-                          title="Enviar a SAG"
+                          onMouseEnter={(e) => handleTooltipShow('Enviar a SAG', e.currentTarget)}
+                          onMouseLeave={handleTooltipHide}
+                          className="p-1 bg-purple-100 text-purple-700 hover:bg-purple-200 rounded-md transition-all duration-200"
                         >
                           <FiSend className="h-4 w-4" />
-                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
-                            Enviar a SAG
-                          </div>
                         </button>
                       </div>
                     </td>
@@ -771,6 +797,21 @@ export default function RecibosCajaTienda() {
             </div>
           </div>
         )}
+
+      {/* Portal del Tooltip */}
+      {showTooltip && createPortal(
+        <div 
+          className="fixed bg-gray-900 text-white px-3 py-2 rounded-md text-sm whitespace-nowrap shadow-lg z-[9999]"
+          style={{
+            top: `${tooltipPos.top}px`,
+            left: `${tooltipPos.left}px`,
+            transform: 'translateX(-50%)',
+          }}
+        >
+          {tooltipText}
+        </div>,
+        document.body
+      )}
       </div>
     </div>
   );

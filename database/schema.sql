@@ -1,7 +1,7 @@
 -- Database schema for CRM Sistema
 
-CREATE DATABASE IF NOT EXISTS crm_sistema;
-USE crm_sistema;
+CREATE DATABASE IF NOT EXISTS fokuss;
+USE fokuss;
 
 -- Users table
 CREATE TABLE users (

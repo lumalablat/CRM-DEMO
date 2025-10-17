@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
 import { quotesStoreService } from '../services/quotesStoreService';
 import { toast } from 'react-hot-toast';
@@ -61,6 +62,13 @@ export default function CotizacionesTienda() {
   const [isExporting, setIsExporting] = useState(false);
   const [motivoAnulacion, setMotivoAnulacion] = useState('');
   const [duplicatingQuote, setDuplicatingQuote] = useState(null);
+  
+  // Estados para tooltip
+  const [showTooltip, setShowTooltip] = useState(false);
+  const [tooltipText, setTooltipText] = useState('');
+  const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0 });
+  const buttonRef = useRef(null);
+  
   const [stats, setStats] = useState({
     total: 0,
     convertidas: 0,
@@ -362,6 +370,23 @@ export default function CotizacionesTienda() {
     return count;
   };
 
+  // Función para manejar el tooltip
+  const handleTooltipShow = (text, buttonElement) => {
+    if (buttonElement) {
+      const rect = buttonElement.getBoundingClientRect();
+      setTooltipPos({
+        top: rect.top - 40, // 40px arriba del botón
+        left: rect.left + rect.width / 2, // centrado
+      });
+    }
+    setTooltipText(text);
+    setShowTooltip(true);
+  };
+
+  const handleTooltipHide = () => {
+    setShowTooltip(false);
+  };
+
   const handleEdit = (cotizacion) => {
     setSelectedCotizacion(cotizacion);
     setEditingQuoteId(cotizacion.id);
@@ -574,6 +599,12 @@ export default function CotizacionesTienda() {
 
   return (
     <div className="fade-in">
+      {/* Título móvil */}
+      <div className="mb-8 md:hidden">
+        <h1 className="text-2xl font-bold text-gray-900">Cotizaciones Tienda</h1>
+        <p className="text-gray-600 mt-1">Gestión y administración de cotizaciones de tienda</p>
+      </div>
+
       {/* Action Buttons */}
       <div className="mb-8 flex justify-end space-x-3">
         <button 
@@ -850,7 +881,7 @@ export default function CotizacionesTienda() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     No. Cotización
                   </th>
-                  <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-32">
+                  <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider" style={{width: '18%', minWidth: '120px'}}>
                     Acciones
                   </th>
                   <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
@@ -891,71 +922,59 @@ export default function CotizacionesTienda() {
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                       {cotizacion.id_original || cotizacion.id}
                     </td>
-                    <td className="px-2 py-4 whitespace-nowrap text-center text-sm font-medium w-32">
+                    <td className="px-2 py-4 whitespace-nowrap text-center text-sm font-medium" style={{width: '18%', minWidth: '120px'}}>
                       <div className="flex justify-center space-x-1">
                         <button
                           onClick={() => handleEdit(cotizacion)}
-                          className="p-2 text-green-700 hover:bg-green-100 rounded-md transition-all duration-200 group relative"
-                          title="Editar cotización"
+                          onMouseEnter={(e) => handleTooltipShow('Editar', e.currentTarget)}
+                          onMouseLeave={handleTooltipHide}
+                          className="p-1 bg-green-100 text-green-700 hover:bg-green-200 rounded-md transition-all duration-200"
                         >
                           <FiEdit3 className="h-4 w-4" />
-                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
-                            Editar
-                          </div>
                         </button>
                         <button
                           onClick={() => handleDuplicate(cotizacion)}
-                          className="p-2 text-purple-700 hover:bg-purple-100 rounded-md transition-all duration-200 group relative"
-                          title="Duplicar cotización"
+                          onMouseEnter={(e) => handleTooltipShow('Duplicar', e.currentTarget)}
+                          onMouseLeave={handleTooltipHide}
+                          className="p-1 bg-purple-100 text-purple-700 hover:bg-purple-200 rounded-md transition-all duration-200"
                         >
                           <FiCopy className="h-4 w-4" />
-                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
-                            Duplicar
-                          </div>
                         </button>
                         {cotizacion.estado !== 'Anulada' && !cotizacion.converted_to_order && (
                           <button
                             onClick={() => handleConvertToOrder(cotizacion)}
-                            className="p-2 text-cyan-700 hover:bg-cyan-100 rounded-md transition-all duration-200 group relative"
-                            title="Convertir a pedido"
+                            onMouseEnter={(e) => handleTooltipShow('Convertir a pedido', e.currentTarget)}
+                            onMouseLeave={handleTooltipHide}
+                            className="p-1 bg-blue-100 text-blue-700 hover:bg-blue-200 rounded-md transition-all duration-200"
                           >
                             <FiSend className="h-4 w-4" />
-                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
-                              Convertir a Pedido
-                            </div>
                           </button>
                         )}
                         <button
                           onClick={() => handleDownloadPDF(cotizacion)}
-                          className="p-2 text-blue-700 hover:bg-blue-100 rounded-md transition-all duration-200 group relative"
-                          title="Descargar PDF"
+                          onMouseEnter={(e) => handleTooltipShow('Descargar PDF', e.currentTarget)}
+                          onMouseLeave={handleTooltipHide}
+                          className="p-1 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-md transition-all duration-200"
                         >
                           <FiDownload className="h-4 w-4" />
-                          <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
-                            Descargar PDF
-                          </div>
                         </button>
                         {cotizacion.estado === 'Anulada' ? (
                           <button
                             onClick={() => handleRevertirAnulacion(cotizacion)}
-                            className="p-2 text-orange-700 hover:bg-orange-100 rounded-md transition-all duration-200 group relative"
-                            title="Revertir anulación"
+                            onMouseEnter={(e) => handleTooltipShow('Revertir anulación', e.currentTarget)}
+                            onMouseLeave={handleTooltipHide}
+                            className="p-1 bg-orange-100 text-orange-700 hover:bg-orange-200 rounded-md transition-all duration-200"
                           >
                             <FiRotateCcw className="h-4 w-4" />
-                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
-                              Revertir Anulación
-                            </div>
                           </button>
                         ) : (
                           <button
                             onClick={() => handleAnularClick(cotizacion)}
-                            className="p-2 text-red-700 hover:bg-red-100 rounded-md transition-all duration-200 group relative"
-                            title="Anular cotización"
+                            onMouseEnter={(e) => handleTooltipShow('Anular', e.currentTarget)}
+                            onMouseLeave={handleTooltipHide}
+                            className="p-1 bg-red-100 text-red-700 hover:bg-red-200 rounded-md transition-all duration-200"
                           >
                             <FiX className="h-4 w-4" />
-                            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 text-xs text-white bg-gray-800 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-10">
-                              Anular
-                            </div>
                           </button>
                         )}
                       </div>
@@ -1195,6 +1214,21 @@ export default function CotizacionesTienda() {
           }}
           duplicateData={duplicatingQuote}
         />
+      )}
+
+      {/* Portal del Tooltip */}
+      {showTooltip && createPortal(
+        <div 
+          className="fixed bg-gray-900 text-white px-3 py-2 rounded-md text-sm whitespace-nowrap shadow-lg z-[9999]"
+          style={{
+            top: `${tooltipPos.top}px`,
+            left: `${tooltipPos.left}px`,
+            transform: 'translateX(-50%)',
+          }}
+        >
+          {tooltipText}
+        </div>,
+        document.body
       )}
     </div>
   );

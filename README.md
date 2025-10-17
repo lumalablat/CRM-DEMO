@@ -108,7 +108,7 @@ nano .env
 DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=tu_password
-DB_NAME=crm_sistema
+DB_NAME=fokuss
 
 # JWT
 JWT_SECRET=tu_secreto_jwt
@@ -129,10 +129,10 @@ PORT=3001
 mysql -u root -p
 
 # Crear la base de datos
-CREATE DATABASE IF NOT EXISTS crm_sistema;
+CREATE DATABASE IF NOT EXISTS fokuss;
 
 # Ejecutar el esquema
-USE crm_sistema;
+USE fokuss;
 SOURCE database/schema.sql;
 ```
 
