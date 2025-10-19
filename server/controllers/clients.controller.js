@@ -666,7 +666,7 @@ export async function exportClients(req, res) {
     
     // Hoja de metadatos
     const metadata = [
-      ['Reporte de Clientes - Fokuss CRM'],
+      ['Reporte de Clientes - Luma CRM'],
       [''],
       ['Fecha de Generación:', new Date().toLocaleString('es-ES')],
       ['Total de Registros:', clients.length],
@@ -686,7 +686,7 @@ export async function exportClients(req, res) {
     const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
     
     // Configurar headers para descarga
-    const filename = `Clientes_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+    const filename = `Clientes_Luma_${new Date().toISOString().split('T')[0]}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Length', excelBuffer.length);

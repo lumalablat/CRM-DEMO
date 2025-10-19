@@ -39,8 +39,8 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
     // Datos Comerciales
     actividad_comercial: '',
     
-    // SAG
-    enviar_sag: false
+    // SAG - siempre activo
+    enviar_sag: true
   });
 
   // Estados para opciones de dropdowns
@@ -112,7 +112,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         responsabilidad_fiscal: '',
         iva: '',
         actividad_comercial: '',
-        enviar_sag: false
+        enviar_sag: true
       });
       setActiveTab(1);
       setErrors({});
@@ -286,30 +286,28 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
       }
     });
 
-    // Validaciones obligatorias para SAG
-    if (formData.enviar_sag) {
-      const sagRequiredFields = {
-        actividad_comercial: 'La actividad comercial es requerida para envío a SAG',
-        country_code: 'El país es requerido para envío a SAG',
-        department_code: 'El departamento es requerido para envío a SAG',
-        ciudad: 'La ciudad es requerida para envío a SAG',
-        naturaleza: 'La naturaleza es requerida para envío a SAG',
-        tipo_documento: 'El tipo de documento es requerido para envío a SAG',
-        documento: 'El documento es requerido para envío a SAG',
-        direccion: 'La dirección es requerida para envío a SAG',
-        telefono_principal: 'El teléfono es requerido para envío a SAG',
-        email: 'El correo es requerido para envío a SAG',
-        es_retenedor_fuente: 'Es retenedor fuente es requerido para envío a SAG',
-        responsabilidad_fiscal: 'La responsabilidad fiscal es requerida para envío a SAG',
-        email_factura_electronica: 'El correo de factura electrónica es requerido para envío a SAG'
-      };
+    // Validaciones obligatorias para SAG (siempre activas)
+    const sagRequiredFields = {
+      actividad_comercial: 'La actividad comercial es requerida para envío a SAG',
+      country_code: 'El país es requerido para envío a SAG',
+      department_code: 'El departamento es requerido para envío a SAG',
+      ciudad: 'La ciudad es requerida para envío a SAG',
+      naturaleza: 'La naturaleza es requerida para envío a SAG',
+      tipo_documento: 'El tipo de documento es requerido para envío a SAG',
+      documento: 'El documento es requerido para envío a SAG',
+      direccion: 'La dirección es requerida para envío a SAG',
+      telefono_principal: 'El teléfono es requerido para envío a SAG',
+      email: 'El correo es requerido para envío a SAG',
+      es_retenedor_fuente: 'Es retenedor fuente es requerido para envío a SAG',
+      responsabilidad_fiscal: 'La responsabilidad fiscal es requerida para envío a SAG',
+      email_factura_electronica: 'El correo de factura electrónica es requerido para envío a SAG'
+    };
 
-      Object.entries(sagRequiredFields).forEach(([field, message]) => {
-        if (!formData[field] || (typeof formData[field] === 'string' && !formData[field].trim())) {
-          newErrors[field] = message;
-        }
-      });
-    }
+    Object.entries(sagRequiredFields).forEach(([field, message]) => {
+      if (!formData[field] || (typeof formData[field] === 'string' && !formData[field].trim())) {
+        newErrors[field] = message;
+      }
+    });
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -318,34 +316,32 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
   // Guardar cliente
   const handleSave = async () => {
     if (!validateForm()) {
-      // Mostrar mensaje específico si faltan campos para SAG
-      if (formData.enviar_sag) {
-        const sagErrors = Object.keys(errors).filter(field => 
-          ['actividad_comercial', 'country_code', 'department_code', 'ciudad', 'naturaleza', 
-           'tipo_documento', 'documento', 'direccion', 'telefono_principal', 'email', 
-           'es_retenedor_fuente', 'responsabilidad_fiscal', 'email_factura_electronica'].includes(field)
-        );
-        
-        if (sagErrors.length > 0) {
-          alert(`Para enviar el cliente a SAG, debe completar los siguientes campos obligatorios:\n\n${sagErrors.map(field => {
-            const fieldNames = {
-              'actividad_comercial': 'Actividad comercial',
-              'country_code': 'País',
-              'department_code': 'Departamento', 
-              'ciudad': 'Ciudad',
-              'naturaleza': 'Naturaleza',
-              'tipo_documento': 'Tipo de documento',
-              'documento': 'Documento',
-              'direccion': 'Dirección',
-              'telefono_principal': 'Teléfono',
-              'email': 'Correo',
-              'es_retenedor_fuente': 'Es retenedor fuente',
-              'responsabilidad_fiscal': 'Responsabilidad fiscal',
-              'email_factura_electronica': 'Correo factura electrónica'
-            };
-            return `• ${fieldNames[field] || field}`;
-          }).join('\n')}`);
-        }
+      // Mostrar mensaje específico para campos faltantes de SAG
+      const sagErrors = Object.keys(errors).filter(field => 
+        ['actividad_comercial', 'country_code', 'department_code', 'ciudad', 'naturaleza', 
+         'tipo_documento', 'documento', 'direccion', 'telefono_principal', 'email', 
+         'es_retenedor_fuente', 'responsabilidad_fiscal', 'email_factura_electronica'].includes(field)
+      );
+      
+      if (sagErrors.length > 0) {
+        alert(`Para crear el cliente, debe completar los siguientes campos obligatorios para SAG:\n\n${sagErrors.map(field => {
+          const fieldNames = {
+            'actividad_comercial': 'Actividad comercial',
+            'country_code': 'País',
+            'department_code': 'Departamento', 
+            'ciudad': 'Ciudad',
+            'naturaleza': 'Naturaleza',
+            'tipo_documento': 'Tipo de documento',
+            'documento': 'Documento',
+            'direccion': 'Dirección',
+            'telefono_principal': 'Teléfono',
+            'email': 'Correo',
+            'es_retenedor_fuente': 'Es retenedor fuente',
+            'responsabilidad_fiscal': 'Responsabilidad fiscal',
+            'email_factura_electronica': 'Correo factura electrónica'
+          };
+          return `• ${fieldNames[field] || field}`;
+        }).join('\n')}`);
       }
       return;
     }
@@ -368,9 +364,17 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
       };
 
       console.log('🚀 Sending client data to backend:', JSON.stringify(dataToSave, null, 2));
-      await clientService.createClient(dataToSave);
+      const response = await clientService.createClient(dataToSave);
+      console.log('✅ Client created successfully:', response.data);
+      
+      // Pasar los datos del cliente creado a la función callback
+      const createdClient = {
+        id: response.data.id,
+        nombre: response.data.nombre || nombre
+      };
+      
       alert('Cliente creado exitosamente');
-      onClientCreated();
+      onClientCreated(createdClient);
       onClose();
     } catch (error) {
       console.error('Error creating client:', error);
@@ -491,7 +495,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Tipo Documento {formData.enviar_sag && <span className="text-red-500">*</span>}
+            Tipo Documento <span className="text-red-500">* SAG</span>
           </label>
           <select
             value={formData.tipo_documento || ''}
@@ -516,7 +520,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Documento *
+            Documento <span className="text-red-500">* SAG</span>
           </label>
           <input
             type="number"
@@ -548,7 +552,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Teléfono {formData.enviar_sag && <span className="text-red-500">*</span>}
+            Teléfono <span className="text-red-500">* SAG</span>
           </label>
           <input
             type="text"
@@ -565,7 +569,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Correo {formData.enviar_sag && <span className="text-red-500">*</span>}
+            Correo <span className="text-red-500">* SAG</span>
           </label>
           <input
             type="email"
@@ -600,7 +604,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Naturaleza {formData.enviar_sag && <span className="text-red-500">*</span>}
+            Naturaleza <span className="text-red-500">* SAG</span>
           </label>
           <select
             value={formData.naturaleza || ''}
@@ -623,7 +627,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            País {formData.enviar_sag && <span className="text-red-500">*</span>}
+            País <span className="text-red-500">* SAG</span>
           </label>
           <select
             value={formData.country_code || ''}
@@ -646,7 +650,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Departamento {formData.enviar_sag && <span className="text-red-500">*</span>}
+            Departamento <span className="text-red-500">* SAG</span>
           </label>
           <select
             value={formData.department_code || ''}
@@ -670,7 +674,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Ciudad {formData.enviar_sag && <span className="text-red-500">*</span>}
+            Ciudad <span className="text-red-500">* SAG</span>
           </label>
           <select
             value={formData.ciudad || ''}
@@ -696,7 +700,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
       {/* Dirección */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          Dirección {formData.enviar_sag && <span className="text-red-500">*</span>}
+          Dirección <span className="text-red-500">* SAG</span>
         </label>
         <textarea
           value={formData.direccion}
@@ -762,7 +766,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
     <div className="space-y-6">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          Correo Factura Electrónica {formData.enviar_sag && <span className="text-red-500">*</span>}
+          Correo Factura Electrónica <span className="text-red-500">* SAG</span>
         </label>
         <input
           type="email"
@@ -780,7 +784,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Es Retenedor Fuente {formData.enviar_sag && <span className="text-red-500">*</span>}
+            Es Retenedor Fuente <span className="text-red-500">* SAG</span>
           </label>
           <select
             value={formData.es_retenedor_fuente}
@@ -820,7 +824,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Responsabilidad Fiscal {formData.enviar_sag && <span className="text-red-500">*</span>}
+            Responsabilidad Fiscal <span className="text-red-500">* SAG</span>
           </label>
           <select
             value={formData.responsabilidad_fiscal}
@@ -864,7 +868,7 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
     <div className="space-y-6">
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">
-          Actividad Comercial {formData.enviar_sag && <span className="text-red-500">*</span>}
+          Actividad Comercial <span className="text-red-500">* SAG</span>
         </label>
         <select
           value={formData.actividad_comercial}
@@ -885,22 +889,10 @@ const NewClientModal = ({ isOpen, onClose, onClientCreated }) => {
         )}
       </div>
 
-      {/* Checkbox para envío a SAG */}
+      {/* Información sobre campos SAG */}
       <div className="border-t pt-6">
-        <div className="flex items-center space-x-3">
-          <input
-            type="checkbox"
-            id="enviar_sag"
-            checked={formData.enviar_sag}
-            onChange={(e) => handleInputChange('enviar_sag', e.target.checked)}
-            className="h-4 w-4 text-lime-600 focus:ring-lime-500 border-gray-300 rounded"
-          />
-          <label htmlFor="enviar_sag" className="text-sm font-medium text-gray-700">
-            Enviar cliente a SAG
-          </label>
-        </div>
         <p className="mt-2 text-sm text-gray-500">
-          Al marcar esta opción, los campos marcados con * se vuelven obligatorios para el envío a SAG.
+          Los campos marcados con <span className="text-red-500">* SAG</span> son obligatorios para el envío a SAG.
         </p>
       </div>
     </div>

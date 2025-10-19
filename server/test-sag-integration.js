@@ -10,7 +10,7 @@ async function testSagIntegration() {
   const testUser = {
     id: 1,
     full_name: 'Usuario de Prueba',
-    email: 'test@fokuss.com'
+    email: 'test@luma_demo.com'
   };
   
   // ID de cliente de prueba (debe existir en la base de datos)

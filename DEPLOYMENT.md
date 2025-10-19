@@ -37,7 +37,7 @@ En `client/.env.production`:
 
 ```env
 VITE_API_URL=https://api.yourdomain.com
-VITE_APP_NAME=Fokuss APP
+VITE_APP_NAME=Luma APP
 VITE_APP_VERSION=1.0.0
 ```
 
@@ -70,8 +70,8 @@ sudo apt-get install -y nodejs
 sudo npm install -g pm2
 
 # Clonar proyecto
-git clone https://github.com/lumalablat/fokuss-app.git
-cd fokuss-app
+git clone https://github.com/lumalablat/luma_demo-app.git
+cd luma_demo-app
 
 # Instalar dependencias
 npm install
@@ -93,7 +93,7 @@ server {
     
     # Frontend
     location / {
-        root /var/www/fokuss-app/client/dist;
+        root /var/www/luma_demo-app/client/dist;
         try_files $uri $uri/ /index.html;
     }
     
@@ -149,13 +149,13 @@ CNAME   www       vercel-deployment-url
 ### PM2 (Gestión de procesos):
 ```bash
 # Iniciar aplicación
-pm2 start server/index.js --name "fokuss-api"
+pm2 start server/index.js --name "luma_demo-api"
 
 # Ver logs
-pm2 logs fokuss-api
+pm2 logs luma_demo-api
 
 # Reiniciar
-pm2 restart fokuss-api
+pm2 restart luma_demo-api
 
 # Auto-start en boot
 pm2 startup
@@ -166,14 +166,14 @@ pm2 save
 ```bash
 # Script completo de deployment
 #!/bin/bash
-cd /var/www/fokuss-app
+cd /var/www/luma_demo-app
 git pull origin main
 cd client
 npm install
 npm run build
 cd ../server
 npm install
-pm2 restart fokuss-api
+pm2 restart luma_demo-api
 ```
 
 ## 📊 MONITOREO

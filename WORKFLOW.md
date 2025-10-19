@@ -95,8 +95,8 @@ git checkout -b release/v1.2.0
 
 | Rama | Ambiente | URL | Propósito |
 |------|----------|-----|-----------|
-| `main` | **Producción** | `https://crm.fokuss.com` | Usuarios finales |
-| `develop` | **Staging** | `https://staging.crm.fokuss.com` | Testing interno |
+| `main` | **Producción** | `https://crm.luma_demo.com` | Usuarios finales |
+| `develop` | **Staging** | `https://staging.crm.luma_demo.com` | Testing interno |
 
 ## ✅ Mejores Prácticas
 
@@ -129,8 +129,8 @@ chore: tareas de mantenimiento
 ### **Setup Inicial**
 ```bash
 # Clonar repositorio
-git clone https://github.com/lumalablat/fokuss-app.git
-cd fokuss-app
+git clone https://github.com/lumalablat/luma_demo-app.git
+cd luma_demo-app
 
 # Configurar ramas
 git checkout main

@@ -14,7 +14,7 @@ async function addDescuentoFieldToProducts() {
       port: process.env.DB_PORT || 3306,
       user: process.env.DB_USER || 'root',
       password: process.env.DB_PASSWORD || '',
-      database: process.env.DB_NAME || 'fokuss'
+      database: process.env.DB_NAME || 'luma_demo'
     });
 
     console.log('🔗 Conectado a la base de datos');
@@ -24,7 +24,7 @@ async function addDescuentoFieldToProducts() {
       SELECT COLUMN_NAME 
       FROM INFORMATION_SCHEMA.COLUMNS 
       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'products_quotes' AND COLUMN_NAME = 'descuento'
-    `, [process.env.DB_NAME || 'fokuss']);
+    `, [process.env.DB_NAME || 'luma_demo']);
 
     if (columns.length > 0) {
       console.log('✅ El campo descuento ya existe en la tabla products_quotes');
@@ -46,7 +46,7 @@ async function addDescuentoFieldToProducts() {
       SELECT COLUMN_NAME, DATA_TYPE, COLUMN_DEFAULT 
       FROM INFORMATION_SCHEMA.COLUMNS 
       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'products_quotes' AND COLUMN_NAME = 'descuento'
-    `, [process.env.DB_NAME || 'fokuss']);
+    `, [process.env.DB_NAME || 'luma_demo']);
 
     if (newColumns.length > 0) {
       console.log('✅ Verificación exitosa:', newColumns[0]);

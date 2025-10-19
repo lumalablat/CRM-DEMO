@@ -1,5 +1,5 @@
 -- Script para insertar datos de prueba en la tabla quotes
--- Base de datos: fokuss
+-- Base de datos: luma_demo
 
 -- Insertar cotizaciones de prueba
 INSERT IGNORE INTO quotes (

@@ -14,7 +14,7 @@ async function addEnviadoSagField() {
       port: process.env.DB_PORT || 3306,
       user: process.env.DB_USER || 'root',
       password: process.env.DB_PASSWORD || '',
-      database: process.env.DB_NAME || 'fokuss'
+      database: process.env.DB_NAME || 'luma_demo'
     });
 
     console.log('🔗 Conectado a la base de datos');
@@ -24,7 +24,7 @@ async function addEnviadoSagField() {
       SELECT COLUMN_NAME 
       FROM INFORMATION_SCHEMA.COLUMNS 
       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'clients' AND COLUMN_NAME = 'enviado_sag'
-    `, [process.env.DB_NAME || 'fokuss']);
+    `, [process.env.DB_NAME || 'luma_demo']);
 
     if (columns.length > 0) {
       console.log('✅ El campo enviado_sag ya existe en la tabla clients');

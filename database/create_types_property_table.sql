@@ -1,5 +1,5 @@
 -- Script para crear la tabla types_property con id como clave primaria autoincremental
--- Base de datos: fokuss
+-- Base de datos: luma_demo
 
 -- Crear tabla types_property
 CREATE TABLE IF NOT EXISTS types_property (

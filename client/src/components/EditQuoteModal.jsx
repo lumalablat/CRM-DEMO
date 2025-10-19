@@ -943,7 +943,7 @@ const EditQuoteModal = ({ isOpen, onClose, onSuccess, quoteId }) => {
                         required
                       >
                         <option value="">Seleccionar...</option>
-                        <option value="F">Fokuss</option>
+                        <option value="F">Luma</option>
                         <option value="L">Lumen</option>
                       </select>
                     </div>

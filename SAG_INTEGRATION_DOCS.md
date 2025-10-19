@@ -2,7 +2,7 @@
 
 ## 📋 Resumen de la Implementación
 
-Esta implementación proporciona una integración completa entre el CRM Fokuss y el sistema SAG, incluyendo:
+Esta implementación proporciona una integración completa entre el CRM Luma y el sistema SAG, incluyendo:
 
 1. **Integración automática SAG** para nuevos clientes
 2. **Modal de advertencia** para ediciones que requieren sincronización manual

@@ -1,5 +1,5 @@
 -- Script para crear la tabla de recibos de caja tienda
--- Base de datos: fokuss
+-- Base de datos: luma_demo
 
 CREATE TABLE IF NOT EXISTS cash_receipts (
   id INT PRIMARY KEY AUTO_INCREMENT,

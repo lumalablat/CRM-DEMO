@@ -1,4 +1,4 @@
-# 🔐 Sistema de Recuperación de Contraseña - Fokuss CRM
+# 🔐 Sistema de Recuperación de Contraseña - Luma CRM
 
 ## 📋 Requisitos Previos
 
@@ -13,7 +13,7 @@
 Ejecuta este comando SQL en tu base de datos MySQL:
 
 ```sql
-USE fokuss;
+USE luma_demo;
 
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
   id INT PRIMARY KEY AUTO_INCREMENT,
@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 
 O ejecuta el archivo SQL:
 ```bash
-mysql -u root -p fokuss < database/password_reset_table.sql
+mysql -u root -p luma_demo < database/password_reset_table.sql
 ```
 
 ## ⚙️ Configuración del Servidor
@@ -49,7 +49,7 @@ cp .env.example .env
 DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=tu_password_mysql
-DB_NAME=fokuss
+DB_NAME=luma_demo
 
 # JWT Configuration
 JWT_SECRET=tu_jwt_secret_super_seguro_aqui

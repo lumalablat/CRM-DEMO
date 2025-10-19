@@ -1,5 +1,5 @@
 -- Script para crear la tabla de tokens de recuperación de contraseña
-USE fokuss;
+USE luma_demo;
 
 -- Password Reset Tokens table
 CREATE TABLE IF NOT EXISTS password_reset_tokens (

@@ -24,7 +24,7 @@
 
 ```bash
 # 1. Ir a railway.app
-# 2. "Deploy from GitHub" → fokuss-app
+# 2. "Deploy from GitHub" → luma_demo-app
 # 3. Configurar:
 ```
 
@@ -51,7 +51,7 @@ CORS_ORIGIN=https://tu-dominio-frontend.vercel.app
 
 ```bash
 # 1. Ir a vercel.com
-# 2. "Import Project" → fokuss-app
+# 2. "Import Project" → luma_demo-app
 # 3. Configurar:
 ```
 
@@ -146,7 +146,7 @@ app.use((req, res, next) => {
 #!/bin/bash
 # deploy.sh
 
-echo "🚀 Deploying Fokuss APP..."
+echo "🚀 Deploying Luma APP..."
 
 # Build frontend
 echo "📦 Building frontend..."
@@ -199,7 +199,7 @@ app.use('/api', limiter);
 
 ## 🎯 CONCLUSIÓN
 
-Para Fokuss APP con muchos requests API:
+Para Luma APP con muchos requests API:
 
 ### ✅ MEJOR OPCIÓN: Railway + Vercel
 - **Performance**: Excelente

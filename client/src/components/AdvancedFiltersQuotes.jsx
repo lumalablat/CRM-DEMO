@@ -636,7 +636,7 @@ export default function AdvancedFiltersQuotes({
               <option value="">Todas las UEN</option>
               {filterOptions.unidadesNegocio.map((uen) => (
                 <option key={uen} value={uen}>
-                  {uen === 'F' ? 'Fokuss' : uen === 'L' ? 'Lumen' : uen}
+                  {uen === 'F' ? 'Luma' : uen === 'L' ? 'Lumen' : uen}
                 </option>
               ))}
             </select>

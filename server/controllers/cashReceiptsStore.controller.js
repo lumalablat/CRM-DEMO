@@ -295,7 +295,7 @@ export async function getFilterOptions(req, res) {
     const unidadesNegocioResult = await query(unidadesNegocioQuery);
     const unidadesNegocio = unidadesNegocioResult.map(row => {
       if (row.unidad_negocio === 'L') return 'Lumen';
-      if (row.unidad_negocio === 'F') return 'Fokuss';
+      if (row.unidad_negocio === 'F') return 'Luma';
       return row.unidad_negocio;
     });
     
@@ -725,7 +725,7 @@ export async function exportReceipts(req, res) {
     
     // Hoja de metadatos
     const metadata = [
-      ['Reporte de Recibos de Caja Tienda - Fokuss CRM'],
+      ['Reporte de Recibos de Caja Tienda - Luma CRM'],
       [''],
       ['Fecha de Generación:', new Date().toLocaleString('es-ES')],
       ['Total de Registros:', receipts.length],
@@ -747,7 +747,7 @@ export async function exportReceipts(req, res) {
     const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
     
     // Configurar headers para descarga
-    const filename = `Recibos_Caja_Tienda_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+    const filename = `Recibos_Caja_Tienda_Luma_${new Date().toISOString().split('T')[0]}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Length', excelBuffer.length);

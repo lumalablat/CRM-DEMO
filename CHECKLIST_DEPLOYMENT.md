@@ -37,11 +37,11 @@ diff server/.env server/.env.example
 Copia y pega en Railway → Variables:
 
 ```env
-DB_HOST=fokuss.cw70ec2iw43w.us-east-1.rds.amazonaws.com
+DB_HOST=luma_demo.cw70ec2iw43w.us-east-1.rds.amazonaws.com
 DB_PORT=3306
 DB_USER=admin
-DB_PASSWORD=Fokuss2025*
-DB_NAME=fokuss
+DB_PASSWORD=Luma2025*
+DB_NAME=luma_demo
 JWT_SECRET=tu_secreto_super_seguro_cambialo_en_produccion_12345
 JWT_EXPIRES_IN=24h
 NODE_ENV=production

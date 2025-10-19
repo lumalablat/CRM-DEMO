@@ -24,9 +24,10 @@ import {
   FiChevronsLeft,
   FiChevronsRight
 } from 'react-icons/fi';
-import logo from '../assets/LogoFokuss.png';
-import { clientService } from '../services/api';
-import { ordersStoreService } from '../services/ordersStoreService';
+import logo from '../assets/LogoLuma.png';
+import { demoClientService } from '../services/demoApiService';
+import { demoOrdersService } from '../services/demoApiService';
+import DemoModeToggle from './DemoModeToggle';
 
 
 const projectsSection = [
@@ -156,9 +157,18 @@ export default function Sidebar({ open, setOpen, collapsed, setCollapsed }) {
   useEffect(() => {
     const fetchClientsStats = async () => {
       try {
-        const response = await clientService.getClientsStats();
-        if (response.data && response.data.success) {
-          setClientsStats(response.data.data);
+        const response = await demoClientService.getClientsStats();
+        console.log('🔍 Sidebar - Clients stats response:', response);
+        
+        // Manejar tanto respuesta real como demo
+        if (response.data) {
+          if (response.data.success && response.data.data) {
+            // Estructura del servicio real: { data: { success: true, data: {...} } }
+            setClientsStats(response.data.data);
+          } else {
+            // Estructura del servicio demo: { data: {...} } (directamente las stats)
+            setClientsStats(response.data);
+          }
         }
       } catch (error) {
         console.error('Error fetching clients stats:', error);
@@ -173,9 +183,18 @@ export default function Sidebar({ open, setOpen, collapsed, setCollapsed }) {
   useEffect(() => {
     const fetchOrdersStats = async () => {
       try {
-        const response = await ordersStoreService.getStats();
-        if (response && response.success) {
-          setOrdersStats(response.data);
+        const response = await demoOrdersService.getStats();
+        console.log('🔍 Sidebar - Orders stats response:', response);
+        
+        // Manejar tanto respuesta real como demo
+        if (response) {
+          if (response.success && response.data) {
+            // Estructura del servicio: { success: true, data: {...} }
+            setOrdersStats(response.data);
+          } else if (response.data) {
+            // Estructura alternativa
+            setOrdersStats(response.data);
+          }
         }
       } catch (error) {
         console.error('Error fetching orders stats:', error);
@@ -266,22 +285,22 @@ export default function Sidebar({ open, setOpen, collapsed, setCollapsed }) {
             <>
               {/* Logo y título cuando está expandido */}
               <div className="flex items-center">
-                <div className="w-8 h-8 bg-gradient-to-br from-lime-400 to-lime-500 rounded-lg flex items-center justify-center">
+                <div className="w-8 h-8 bg-gradient-to-br from-turquoise-medium to-turquoise-light rounded-lg flex items-center justify-center">
                   <img
                     src={logo}
-                    alt="Fokuss Logo"
+                    alt="Luma Logo"
                     className="w-5 h-5 object-contain"
                   />
                 </div>
                 <span className="ml-3 text-lg font-bold text-white">
-                  Fokuss APP
+                  Luma APP
                 </span>
               </div>
               
               {/* Toggle Button - Desktop only cuando está expandido */}
               <button
                 onClick={() => setCollapsed(!collapsed)}
-                className="hidden lg:flex p-1.5 rounded-md text-lime-400 hover:text-lime-300 hover:bg-gray-700 transition-colors"
+                className="hidden lg:flex p-1.5 rounded-md text-turquoise-medium hover:text-turquoise-light hover:bg-gray-700 transition-colors"
                 title="Contraer menú"
               >
                 <FiChevronsLeft className="h-5 w-5" />
@@ -299,7 +318,7 @@ export default function Sidebar({ open, setOpen, collapsed, setCollapsed }) {
               <div className="w-8 h-8 bg-gradient-to-br from-lime-400 to-lime-500 rounded-lg flex items-center justify-center">
                 <img
                   src={logo}
-                  alt="Fokuss Logo"
+                  alt="Luma Logo"
                   className="w-5 h-5 object-contain"
                 />
               </div>
@@ -311,12 +330,12 @@ export default function Sidebar({ open, setOpen, collapsed, setCollapsed }) {
             <div className="w-8 h-8 bg-gradient-to-br from-lime-400 to-lime-500 rounded-lg flex items-center justify-center">
               <img
                 src={logo}
-                alt="Fokuss Logo"
+                alt="Luma Logo"
                 className="w-5 h-5 object-contain"
               />
             </div>
             <span className="ml-3 text-lg font-bold text-white">
-              Fokuss APP
+              Luma APP
             </span>
           </div>
           
@@ -345,6 +364,13 @@ export default function Sidebar({ open, setOpen, collapsed, setCollapsed }) {
           {/* Other Section */}
           <SidebarSection title="Otros" items={otherSection} collapsed={collapsed} />
         </div>
+
+        {/* Demo Mode Toggle */}
+        {!collapsed && (
+          <div className="p-4 border-t border-gray-700">
+            <DemoModeToggle />
+          </div>
+        )}
 
         {/* Footer */}
         {!collapsed && (

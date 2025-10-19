@@ -1,5 +1,5 @@
 -- Script para agregar tablas faltantes para el módulo de Cotizaciones Tienda
--- Base de datos: fokuss
+-- Base de datos: luma_demo
 
 -- Tabla de estados de cotizaciones (si no existe)
 CREATE TABLE IF NOT EXISTS quote_status (

@@ -173,7 +173,7 @@ const EditOrderModal = ({ isOpen, onClose, onSuccess, orderId, onViewReceipts })
       
       // Transformar unidad de negocio de código a nombre legible
       let unidadNegocioDisplay = order.unidad_negocio || '';
-      if (unidadNegocioDisplay === 'F') unidadNegocioDisplay = 'Fokuss';
+      if (unidadNegocioDisplay === 'F') unidadNegocioDisplay = 'Luma';
       if (unidadNegocioDisplay === 'L') unidadNegocioDisplay = 'Lumen';
       
       // Mapear datos del pedido al formulario
@@ -455,7 +455,7 @@ const EditOrderModal = ({ isOpen, onClose, onSuccess, orderId, onViewReceipts })
       
       // Transformar unidad de negocio de nombre legible a código
       let unidadNegocioCode = formData.unidad_negocio;
-      if (unidadNegocioCode === 'Fokuss') unidadNegocioCode = 'F';
+      if (unidadNegocioCode === 'Luma') unidadNegocioCode = 'F';
       if (unidadNegocioCode === 'Lumen') unidadNegocioCode = 'L';
       
       const orderData = {
@@ -641,7 +641,7 @@ const EditOrderModal = ({ isOpen, onClose, onSuccess, orderId, onViewReceipts })
                         required
                       >
                         <option value="">Seleccionar...</option>
-                        <option value="Fokuss">Fokuss</option>
+                        <option value="Luma">Luma</option>
                         <option value="Lumen">Lumen</option>
                       </select>
                     </div>

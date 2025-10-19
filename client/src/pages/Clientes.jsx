@@ -7,7 +7,7 @@ import EditClientModal from '../components/EditClientModal';
 import NewClientModal from '../components/NewClientModal';
 import PhoneDisplay from '../components/PhoneDisplay';
 import { FiPlus, FiSearch, FiEdit, FiFilter, FiUsers, FiDownload, FiX, FiSend, FiFileText, FiTrash2 } from 'react-icons/fi';
-import { clientService } from '../services/api';
+import { demoClientService } from '../services/demoApiService';
 
 // Componente para números animados
 const AnimatedNumber = ({ value, isSearchActive }) => {
@@ -81,7 +81,7 @@ export default function Clientes() {
         )
       };
       
-      const response = await clientService.getClients(params);
+      const response = await demoClientService.getClients(params);
       
       if (response.data && response.data.data) {
         setClientes(response.data.data);
@@ -218,7 +218,7 @@ export default function Clientes() {
       // Iniciar estado de carga
       setSendingToSAG(clientId);
 
-      const response = await clientService.sendClientToSAG(clientId);
+      const response = await demoClientService.sendClientToSAG(clientId);
       
       if (response.data.success) {
         alert('Cliente enviado exitosamente a SAG');
@@ -239,7 +239,7 @@ export default function Clientes() {
   // Función para verificar si un cliente puede ser eliminado
   const checkCanDeleteClient = async (clientId) => {
     try {
-      const response = await clientService.canDeleteClient(clientId);
+      const response = await demoClientService.canDeleteClient(clientId);
       if (response.data.success) {
         setClientCanDelete(prev => ({
           ...prev,
@@ -281,7 +281,7 @@ export default function Clientes() {
       // Iniciar estado de carga
       setDeletingClient(clientId);
 
-      const response = await clientService.deleteClient(clientId);
+      const response = await demoClientService.deleteClient(clientId);
       
       if (response.data.success) {
         alert('Cliente eliminado exitosamente');
@@ -343,7 +343,7 @@ export default function Clientes() {
         )
       };
 
-      const response = await clientService.exportClients(params);
+      const response = await demoClientService.exportClients(params);
       
       // Crear blob y descargar archivo
       const blob = new Blob([response.data], {
@@ -353,7 +353,7 @@ export default function Clientes() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Clientes_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = `Clientes_Luma_${new Date().toISOString().split('T')[0]}.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

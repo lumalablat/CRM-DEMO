@@ -1,5 +1,5 @@
 -- Script para agregar el estado 6 a la tabla quote_status
--- Base de datos: fokuss
+-- Base de datos: luma_demo
 
 -- Agregar estado 6 para cotizaciones nuevas
 INSERT IGNORE INTO quote_status (id, estado, descripcion, color) VALUES

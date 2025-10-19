@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiMail, FiArrowLeft, FiCheckCircle } from 'react-icons/fi';
-import logo from '../assets/LogoFokuss.png';
+import logo from '../assets/LogoLuma.png';
 import { api } from '../services/api';
 
 export default function ForgotPassword() {
@@ -88,11 +88,11 @@ export default function ForgotPassword() {
         {/* Logo Section */}
         <div className="login-logo">
           <div className="flex justify-center mb-6">
-            <div className="w-16 h-16 bg-gradient-to-br from-lime-400 to-lime-500 rounded-2xl flex items-center justify-center shadow-lg">
+            <div className="logo-container-modern">
               <img
                 src={logo}
-                alt="Fokuss Logo"
-                className="w-10 h-10 object-contain"
+                alt="Luma Logo"
+                className="w-14 h-14 object-contain"
               />
             </div>
           </div>

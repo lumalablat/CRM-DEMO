@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
-import { cashReceiptsStoreService } from '../services/cashReceiptsStoreService';
+import { demoReceiptsService } from '../services/demoApiService';
 import { toast } from 'react-hot-toast';
 import AdvancedFiltersReceipts from '../components/AdvancedFiltersReceipts';
 import { 
@@ -113,7 +113,7 @@ export default function RecibosCajaTienda() {
         ...currentFilters,
         search: search.trim()
       };
-      const response = await cashReceiptsStoreService.getReceipts(params);
+      const response = await demoReceiptsService.getReceipts(params);
       setRecibos(response.data || []);
       
       if (response.pagination) {
@@ -134,7 +134,7 @@ export default function RecibosCajaTienda() {
 
   const loadFilterOptions = async () => {
     try {
-      const response = await cashReceiptsStoreService.getFilterOptions();
+      const response = await demoReceiptsService.getFilterOptions();
       setFilterOptions({
         clientes: response.data.clientes || [],
         asesores: response.data.asesores || [],
@@ -152,7 +152,7 @@ export default function RecibosCajaTienda() {
         search: search.trim(),
         ...currentFilters
       };
-      const response = await cashReceiptsStoreService.getStats(params);
+      const response = await demoReceiptsService.getStats(params);
       if (response && response.success) {
         setStats(response.data);
       }
@@ -302,7 +302,7 @@ export default function RecibosCajaTienda() {
         )
       };
 
-      const response = await cashReceiptsStoreService.exportReceipts(params);
+      const response = await demoReceiptsService.exportReceipts(params);
       
       // Crear blob y descargar archivo
       const blob = new Blob([response.data], {
@@ -312,7 +312,7 @@ export default function RecibosCajaTienda() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Recibos_Caja_Tienda_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = `Recibos_Caja_Tienda_Luma_${new Date().toISOString().split('T')[0]}.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -696,7 +696,7 @@ export default function RecibosCajaTienda() {
                       {formatDate(recibo.created_at)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {recibo.unidad_negocio === 'F' ? 'Fokuss' : recibo.unidad_negocio === 'L' ? 'Lumen' : recibo.unidad_negocio || '-'}
+                      {recibo.unidad_negocio === 'F' ? 'Luma' : recibo.unidad_negocio === 'L' ? 'Lumen' : recibo.unidad_negocio || '-'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                       {recibo.creado_por_nombre || '-'}

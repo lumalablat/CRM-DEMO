@@ -25,10 +25,9 @@ import {
   Legend,
   ResponsiveContainer
 } from 'recharts';
-import { quotesStoreService } from '../services/quotesStoreService';
-import { ordersStoreService } from '../services/ordersStoreService';
-import { cashReceiptsStoreService } from '../services/cashReceiptsStoreService';
+import { demoQuotesService, demoOrdersService, demoReceiptsService } from '../services/demoApiService';
 import { dashboardService } from '../services/dashboardService';
+import { isDemoMode } from '../services/mockService';
 
 export default function Dashboard() {
   const [loading, setLoading] = useState(true);
@@ -89,23 +88,70 @@ export default function Dashboard() {
       };
       
       // Cargar estadísticas y datos de gráficos en paralelo
+      let timelineResponse, quotesDistResponse, ordersDistResponse, uenDistResponse;
+      
       const [
         quotesResponse, 
         ordersResponse, 
-        receiptsResponse,
-        timelineResponse,
-        quotesDistResponse,
-        ordersDistResponse,
-        uenDistResponse
+        receiptsResponse
       ] = await Promise.all([
-        quotesStoreService.getStats(filterParams),
-        ordersStoreService.getStats(filterParams),
-        cashReceiptsStoreService.getStats(filterParams),
-        dashboardService.getTimelineData(filterParams),
-        dashboardService.getQuotesDistribution(filterParams),
-        dashboardService.getOrdersDistribution(filterParams),
-        dashboardService.getUENDistribution(filterParams)
+        demoQuotesService.getStats(filterParams),
+        demoOrdersService.getStats(filterParams),
+        demoReceiptsService.getStats(filterParams)
       ]);
+
+      // En modo demo, usar datos mock para los gráficos del dashboard
+      if (isDemoMode()) {
+        console.log('🔍 Dashboard - Modo demo detectado, usando datos mock para gráficos');
+        
+        // Datos mock para los gráficos
+        timelineResponse = {
+          data: [
+            { fecha: '2024-04-01', cotizaciones: 12, pedidos: 8, recibos: 15 },
+            { fecha: '2024-04-02', cotizaciones: 15, pedidos: 12, recibos: 18 },
+            { fecha: '2024-04-03', cotizaciones: 8, pedidos: 6, recibos: 12 },
+            { fecha: '2024-04-04', cotizaciones: 20, pedidos: 14, recibos: 22 },
+            { fecha: '2024-04-05', cotizaciones: 18, pedidos: 11, recibos: 16 }
+          ]
+        };
+        
+        quotesDistResponse = {
+          data: [
+            { name: 'Abiertas', value: 25, count: 8 },
+            { name: 'Enviadas', value: 35, count: 12 },
+            { name: 'Convertidas', value: 25, count: 8 },
+            { name: 'Vencidas', value: 15, count: 5 }
+          ]
+        };
+        
+        ordersDistResponse = {
+          data: [
+            { name: 'Pendientes', value: 30, count: 6 },
+            { name: 'En Progreso', value: 45, count: 9 },
+            { name: 'Entregados', value: 25, count: 5 }
+          ]
+        };
+        
+        uenDistResponse = {
+          data: [
+            { name: 'Tienda', value: 80, count: 24 },
+            { name: 'Proyecto', value: 20, count: 6 }
+          ]
+        };
+      } else {
+        // En modo real, usar el servicio del dashboard
+        [
+          timelineResponse,
+          quotesDistResponse,
+          ordersDistResponse,
+          uenDistResponse
+        ] = await Promise.all([
+          dashboardService.getTimelineData(filterParams),
+          dashboardService.getQuotesDistribution(filterParams),
+          dashboardService.getOrdersDistribution(filterParams),
+          dashboardService.getUENDistribution(filterParams)
+        ]);
+      }
 
       setStats({
         quotes: quotesResponse.data || stats.quotes,
@@ -730,7 +776,7 @@ export default function Dashboard() {
                 >
                   {uenDistribution.map((entry, index) => {
                     const colors = {
-                      'Fokuss': '#CCFF26',
+                      'Luma': '#CCFF26',
                       'Lumen': '#3B82F6'
                     };
                     return (

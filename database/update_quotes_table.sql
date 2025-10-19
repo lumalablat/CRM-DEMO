@@ -1,5 +1,5 @@
 -- Script para actualizar la tabla quotes para usar tipo_inmueble_id como foreign key
--- Base de datos: fokuss
+-- Base de datos: luma_demo
 
 -- Primero, agregar la nueva columna tipo_inmueble_id
 ALTER TABLE quotes ADD COLUMN tipo_inmueble_id INT AFTER tipo_inmueble;

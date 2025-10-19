@@ -2,7 +2,7 @@ import { useState, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { FiMail, FiLock, FiEye, FiEyeOff } from 'react-icons/fi';
-import logo from '../assets/LogoFokuss.png';
+import logo from '../assets/LogoLuma.png';
 
 export default function Login() {
   const [formData, setFormData] = useState({
@@ -25,18 +25,66 @@ export default function Login() {
   };
 
   const handleSubmit = async (e) => {
+    // Prevenir recarga de página de cualquier manera
     e.preventDefault();
+    e.stopPropagation();
+    
     setLoading(true);
     setError('');
 
+    console.log('🚀 INICIO - handleSubmit llamado con:', formData);
+    
+    // Verificar si son credenciales demo antes de limpiar
+    const demoCredentials = [
+      { email: 'admin@demo.com', password: 'demo123' },
+      { email: 'admin@crm.com', password: 'admin123' }
+    ];
+    
+    const isDemoCredential = demoCredentials.find(
+      cred => cred.email === formData.email && cred.password === formData.password
+    );
+    
+    // Solo limpiar tokens si NO son credenciales demo
+    if (!isDemoCredential) {
+      console.log('🔍 No son credenciales demo - limpiando tokens anteriores');
+      localStorage.removeItem('token');
+      localStorage.removeItem('crm_demo_mode');
+    } else {
+      console.log('🔍 Credenciales demo detectadas - manteniendo configuración demo');
+    }
+
     try {
-      await login(formData.email, formData.password);
-      navigate('/clientes');
+      console.log('🔍 Intentando login con:', formData.email);
+      const result = await login(formData.email, formData.password);
+      console.log('🔍 Login exitoso, redirigiendo a /clientes:', result);
+      
+      // Solo navegar si el login fue exitoso
+      if (result && result.token) {
+        navigate('/clientes');
+      } else {
+        throw new Error('Login falló - no se recibió token');
+      }
     } catch (error) {
-      console.error('Login error:', error);
-      setError('Credenciales inválidas. Por favor, verifica tu email y contraseña.');
+      console.error('🔍 Login error capturado:', {
+        error,
+        message: error.message,
+        code: error.code,
+        status: error.response?.status,
+        responseData: error.response?.data,
+        stack: error.stack
+      });
+      
+      // Mostrar mensaje de error apropiado según el tipo de error
+      if (error.message && error.message.includes('modo demo')) {
+        setError('Credenciales inválidas para el modo demo. Usa: admin@demo.com / demo123');
+      } else if (error.code === 'ERR_NETWORK' || error.response?.status >= 500) {
+        setError('Error de conexión. Usa las credenciales demo: admin@demo.com / demo123');
+      } else {
+        setError(`Error: ${error.message || 'Credenciales inválidas. Por favor, verifica tu email y contraseña.'}`);
+      }
     } finally {
       setLoading(false);
+      console.log('🔍 FIN - handleSubmit finalizado');
     }
   };
 
@@ -46,16 +94,16 @@ export default function Login() {
         {/* Logo Section */}
         <div className="login-logo">
           <div className="flex justify-center mb-6">
-            <div className="w-16 h-16 bg-gradient-to-br from-lime-400 to-lime-500 rounded-2xl flex items-center justify-center shadow-lg">
+            <div className="logo-container-modern">
               <img
                 src={logo}
-                alt="Fokuss Logo"
-                className="w-10 h-10 object-contain"
+                alt="Luma Logo"
+                className="w-14 h-14 object-contain"
               />
             </div>
           </div>
           <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            Bienvenido a Fokuss
+            Bienvenido a Luma
           </h1>
           <p className="text-gray-600 text-sm">
             Inicia sesión para acceder a tu cuenta
@@ -79,7 +127,7 @@ export default function Login() {
         )}
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="login-form">
+        <form onSubmit={handleSubmit} className="login-form" noValidate>
           {/* Email Field */}
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
@@ -144,7 +192,7 @@ export default function Login() {
                 id="remember-me"
                 name="remember-me"
                 type="checkbox"
-                className="h-4 w-4 text-lime-400 focus:ring-lime-400 border-gray-300 rounded transition-colors"
+                className="h-4 w-4 text-turquoise-medium focus:ring-turquoise-medium border-gray-300 rounded transition-colors"
               />
               <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-700">
                 Recordarme
@@ -180,6 +228,29 @@ export default function Login() {
             )}
           </button>
         </form>
+
+        {/* Demo Info */}
+        <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+          <div className="flex items-start">
+            <div className="flex-shrink-0">
+              <svg className="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+              </svg>
+            </div>
+            <div className="ml-3">
+              <h3 className="text-sm font-medium text-blue-800">
+                Modo Demo Disponible
+              </h3>
+              <div className="mt-2 text-sm text-blue-700">
+                <p>Si hay problemas de conexión, usa estas credenciales:</p>
+                <div className="mt-1 font-mono text-xs">
+                  <div>Email: <span className="font-semibold">admin@demo.com</span></div>
+                  <div>Contraseña: <span className="font-semibold">demo123</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* Footer */}
         <div className="mt-8 pt-6 border-t border-gray-200">

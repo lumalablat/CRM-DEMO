@@ -1,4 +1,4 @@
--- Crear tabla cash_transactions en la base de datos fokuss
+-- Crear tabla cash_transactions en la base de datos luma_demo
 CREATE TABLE IF NOT EXISTS cash_transactions (
   id INT AUTO_INCREMENT PRIMARY KEY,
   cash_receipt_id INT NOT NULL,

@@ -108,7 +108,7 @@ nano .env
 DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=tu_password
-DB_NAME=fokuss
+DB_NAME=luma_demo
 
 # JWT
 JWT_SECRET=tu_secreto_jwt
@@ -129,10 +129,10 @@ PORT=3001
 mysql -u root -p
 
 # Crear la base de datos
-CREATE DATABASE IF NOT EXISTS fokuss;
+CREATE DATABASE IF NOT EXISTS luma_demo;
 
 # Ejecutar el esquema
-USE fokuss;
+USE luma_demo;
 SOURCE database/schema.sql;
 ```
 
@@ -271,8 +271,8 @@ Ver [WORKFLOW.md](./WORKFLOW.md) para instrucciones detalladas del flujo de desa
 ### **🚀 Inicio Rápido para Desarrolladores**
 ```bash
 # 1. Clonar y configurar
-git clone https://github.com/lumalablat/fokuss-app.git
-cd fokuss-app
+git clone https://github.com/lumalablat/luma-app.git
+cd luma-app
 
 # 2. Cambiar a rama de desarrollo
 git checkout develop

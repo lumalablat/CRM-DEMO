@@ -6,7 +6,7 @@ async function testEndpoint() {
     
     // Primero hacer login para obtener token
     const loginResponse = await axios.post('http://localhost:3000/api/auth/login', {
-      email: 'admin@fokuss.com',
+      email: 'admin@luma_demo.com',
       password: 'admin123'
     });
     

@@ -8,7 +8,7 @@ async function migratePosicionField() {
     const checkColumnQuery = `
       SELECT COUNT(*) as count 
       FROM INFORMATION_SCHEMA.COLUMNS 
-      WHERE TABLE_SCHEMA = 'fokuss' 
+      WHERE TABLE_SCHEMA = 'luma_demo' 
         AND TABLE_NAME = 'model_has_products' 
         AND COLUMN_NAME = 'posicion'
     `;
@@ -32,7 +32,7 @@ async function migratePosicionField() {
     const checkIndexQuery = `
       SELECT COUNT(*) as count 
       FROM INFORMATION_SCHEMA.STATISTICS 
-      WHERE TABLE_SCHEMA = 'fokuss' 
+      WHERE TABLE_SCHEMA = 'luma_demo' 
         AND TABLE_NAME = 'model_has_products' 
         AND INDEX_NAME = 'idx_model_has_products_posicion'
     `;

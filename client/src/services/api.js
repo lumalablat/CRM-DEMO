@@ -61,10 +61,30 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
-    if (error.response?.status === 401) {
+    console.log('🔍 Interceptor - Error capturado:', {
+      status: error.response?.status,
+      url: error.config?.url,
+      method: error.config?.method,
+      isDemoMode: localStorage.getItem('crm_demo_mode') === 'true',
+      hasDemoToken: localStorage.getItem('token')?.startsWith('demo_token_')
+    });
+    
+    // NO redirigir si está en modo demo o tiene token demo
+    const isDemoMode = localStorage.getItem('crm_demo_mode') === 'true';
+    const hasDemoToken = localStorage.getItem('token')?.startsWith('demo_token_');
+    
+    if (error.response?.status === 401 && 
+        error.config?.url !== '/auth/login' && 
+        !isDemoMode && 
+        !hasDemoToken) {
+      console.log('🔍 Redirigiendo a login por error 401 (no es modo demo)');
       localStorage.removeItem('token');
       window.location.href = '/login';
+    } else if (error.response?.status === 401) {
+      console.log('🔍 Error 401 ignorado - modo demo activo o llamada de login');
     }
+    
+    // No interferir con el manejo de errores de login
     return Promise.reject(error);
   }
 );

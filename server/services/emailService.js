@@ -22,7 +22,7 @@ export async function sendPasswordResetEmail(email, resetToken, resetUrl) {
     console.log('📧 EMAIL DE RECUPERACIÓN (MODO TEST)');
     console.log('=====================================');
     console.log('Para:', email);
-    console.log('Asunto: Recuperación de Contraseña - Fokuss CRM');
+    console.log('Asunto: Recuperación de Contraseña - Luma CRM');
     console.log('Token:', resetToken);
     console.log('URL de recuperación:', resetUrl);
     console.log('=====================================');
@@ -56,7 +56,7 @@ export async function sendPasswordChangedEmail(email, userName) {
     console.log('=====================================');
     console.log('Para:', email);
     console.log('Usuario:', userName);
-    console.log('Asunto: Contraseña Cambiada - Fokuss CRM');
+    console.log('Asunto: Contraseña Cambiada - Luma CRM');
     console.log('=====================================');
     
     // También guardamos en un archivo de log

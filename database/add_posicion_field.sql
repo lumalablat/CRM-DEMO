@@ -3,7 +3,7 @@
 
 -- Verificar si la columna ya existe antes de agregarla
 SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-               WHERE TABLE_SCHEMA = 'fokuss' 
+               WHERE TABLE_SCHEMA = 'luma_demo' 
                AND TABLE_NAME = 'model_has_products' 
                AND COLUMN_NAME = 'posicion');
 
@@ -17,7 +17,7 @@ DEALLOCATE PREPARE stmt;
 
 -- Crear índice para mejorar performance en ordenamiento
 SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS 
-               WHERE TABLE_SCHEMA = 'fokuss' 
+               WHERE TABLE_SCHEMA = 'luma_demo' 
                AND TABLE_NAME = 'model_has_products' 
                AND INDEX_NAME = 'idx_model_has_products_posicion');
 

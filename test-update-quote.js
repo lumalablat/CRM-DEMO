@@ -28,7 +28,7 @@ async function testUpdateQuote() {
     const mockRequestBody = {
       client_id: 1,
       fecha_vencimiento: '2025-01-15',
-      unidad_negocio: 'Fokuss',
+      unidad_negocio: 'Luma',
       centro_costo: 1,
       forma_pago: 2, // 30 DÍAS
       tiempo_entrega: 15,

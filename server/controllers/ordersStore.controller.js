@@ -870,9 +870,9 @@ export async function getFilterOptions(req, res) {
     `;
     const unidadesNegocioResult = await query(unidadesNegocioQuery);
     const unidadesNegocio = unidadesNegocioResult.map(row => {
-      // Transformar L -> Lumen, F -> Fokuss
+      // Transformar L -> Lumen, F -> Luma
       if (row.unidad_negocio === 'L') return 'Lumen';
-      if (row.unidad_negocio === 'F') return 'Fokuss';
+      if (row.unidad_negocio === 'F') return 'Luma';
       return row.unidad_negocio;
     });
     
@@ -1253,7 +1253,7 @@ export async function exportOrders(req, res) {
     
     // Hoja de metadatos
     const metadata = [
-      ['Reporte de Pedidos Tienda - Fokuss CRM'],
+      ['Reporte de Pedidos Tienda - Luma CRM'],
       [''],
       ['Fecha de Generación:', new Date().toLocaleString('es-ES')],
       ['Total de Registros:', orders.length],
@@ -1277,7 +1277,7 @@ export async function exportOrders(req, res) {
     const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
     
     // Configurar headers para descarga
-    const filename = `Pedidos_Tienda_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+    const filename = `Pedidos_Tienda_Luma_${new Date().toISOString().split('T')[0]}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Length', excelBuffer.length);

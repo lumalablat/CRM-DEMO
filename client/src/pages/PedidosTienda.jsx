@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
-import { ordersStoreService } from '../services/ordersStoreService';
+import { demoOrdersService } from '../services/demoApiService';
 import { toast } from 'react-hot-toast';
 import AdvancedFiltersOrders from '../components/AdvancedFiltersOrders';
 import EditOrderModal from '../components/EditOrderModal';
@@ -127,7 +127,7 @@ export default function PedidosTienda() {
         ...currentFilters,
         search: search.trim()
       };
-      const response = await ordersStoreService.getOrders(params);
+      const response = await demoOrdersService.getOrders(params);
       setPedidos(response.data || []);
       
       if (response.pagination) {
@@ -148,7 +148,7 @@ export default function PedidosTienda() {
 
   const loadFilterOptions = async () => {
     try {
-      const response = await ordersStoreService.getFilterOptions();
+      const response = await demoOrdersService.getFilterOptions();
       setFilterOptions({
         clientes: response.data.clientes || [],
         asesores: response.data.asesores || [],
@@ -167,7 +167,7 @@ export default function PedidosTienda() {
         search: search.trim(),
         ...currentFilters
       };
-      const response = await ordersStoreService.getStats(params);
+      const response = await demoOrdersService.getStats(params);
       setStats(response.data || { 
         total: 0,
         totalValor: 0,
@@ -348,7 +348,7 @@ export default function PedidosTienda() {
         )
       };
 
-      const response = await ordersStoreService.exportOrders(params);
+      const response = await demoOrdersService.exportOrders(params);
       
       // Crear blob y descargar archivo
       const blob = new Blob([response.data], {
@@ -358,7 +358,7 @@ export default function PedidosTienda() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Pedidos_Tienda_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = `Pedidos_Tienda_Luma_${new Date().toISOString().split('T')[0]}.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

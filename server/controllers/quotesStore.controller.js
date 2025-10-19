@@ -2183,7 +2183,7 @@ export async function exportQuotes(req, res) {
     
     // Hoja de metadatos
     const metadata = [
-      ['Reporte de Cotizaciones Tienda - Fokuss CRM'],
+      ['Reporte de Cotizaciones Tienda - Luma CRM'],
       [''],
       ['Fecha de Generación:', new Date().toLocaleString('es-ES')],
       ['Total de Registros:', quotes.length],
@@ -2208,7 +2208,7 @@ export async function exportQuotes(req, res) {
     const excelBuffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
     
     // Configurar headers para descarga
-    const filename = `Cotizaciones_Tienda_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+    const filename = `Cotizaciones_Tienda_Luma_${new Date().toISOString().split('T')[0]}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Length', excelBuffer.length);
@@ -2439,7 +2439,7 @@ function generateSimpleQuoteHTML(quote, products) {
     <body>
       <div class="header">
         <h1>COTIZACIÓN #${quote.id}</h1>
-        <p>Fokuss Ilumina</p>
+        <p>Luma Ilumina</p>
         <p>Fecha: ${formatDate(quote.created_at)}</p>
       </div>
       
@@ -2520,7 +2520,7 @@ function generateSimpleQuoteHTML(quote, products) {
       </div>
       
       <div style="text-align: center; margin-top: 30px; color: #666;">
-        <p>www.lamparasfokuss.com</p>
+        <p>www.lamparasluma_demo.com</p>
       </div>
     </body>
     </html>
@@ -2729,7 +2729,7 @@ function generateQuoteHTML(quote, products) {
             <h1>COTIZACIÓN</h1>
           </div>
           <div class="header-right">
-            <div class="logo">fokuss</div>
+            <div class="logo">luma_demo</div>
             <div class="logo-subtitle">ilumina</div>
           </div>
         </div>
@@ -2849,7 +2849,7 @@ function generateQuoteHTML(quote, products) {
         
         <!-- Footer -->
         <div class="footer">
-          <p>www.lamparasfokuss.com</p>
+          <p>www.lamparasluma_demo.com</p>
         </div>
       </div>
     </body>
@@ -2981,7 +2981,7 @@ export async function addPosicionField(req, res) {
     const checkColumnQuery = `
       SELECT COUNT(*) as count 
       FROM INFORMATION_SCHEMA.COLUMNS 
-      WHERE TABLE_SCHEMA = 'fokuss' 
+      WHERE TABLE_SCHEMA = 'luma_demo' 
         AND TABLE_NAME = 'model_has_products' 
         AND COLUMN_NAME = 'posicion'
     `;
@@ -3005,7 +3005,7 @@ export async function addPosicionField(req, res) {
     const checkIndexQuery = `
       SELECT COUNT(*) as count 
       FROM INFORMATION_SCHEMA.STATISTICS 
-      WHERE TABLE_SCHEMA = 'fokuss' 
+      WHERE TABLE_SCHEMA = 'luma_demo' 
         AND TABLE_NAME = 'model_has_products' 
         AND INDEX_NAME = 'idx_model_has_products_posicion'
     `;

@@ -32,7 +32,7 @@ export default function AdvancedFiltersOrders({
     if (syncedFilters.unidadNegocio === 'L') {
       syncedFilters.unidadNegocio = 'Lumen';
     } else if (syncedFilters.unidadNegocio === 'F') {
-      syncedFilters.unidadNegocio = 'Fokuss';
+      syncedFilters.unidadNegocio = 'Luma';
     }
     setLocalFilters(syncedFilters);
     
@@ -264,7 +264,7 @@ export default function AdvancedFiltersOrders({
     const filtersToSend = { ...localFilters };
     if (filtersToSend.unidadNegocio === 'Lumen') {
       filtersToSend.unidadNegocio = 'L';
-    } else if (filtersToSend.unidadNegocio === 'Fokuss') {
+    } else if (filtersToSend.unidadNegocio === 'Luma') {
       filtersToSend.unidadNegocio = 'F';
     }
     onFiltersChange(filtersToSend);
@@ -371,7 +371,7 @@ export default function AdvancedFiltersOrders({
     const filtersToSend = { ...updatedFilters };
     if (filtersToSend.unidadNegocio === 'Lumen') {
       filtersToSend.unidadNegocio = 'L';
-    } else if (filtersToSend.unidadNegocio === 'Fokuss') {
+    } else if (filtersToSend.unidadNegocio === 'Luma') {
       filtersToSend.unidadNegocio = 'F';
     }
     onFiltersChange(filtersToSend);

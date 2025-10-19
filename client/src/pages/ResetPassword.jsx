@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { FiLock, FiEye, FiEyeOff, FiCheckCircle, FiArrowRight } from 'react-icons/fi';
-import logo from '../assets/LogoFokuss.png';
+import logo from '../assets/LogoLuma.png';
 import { api } from '../services/api';
 
 export default function ResetPassword() {
@@ -91,7 +91,7 @@ export default function ResetPassword() {
       <div className="login-container">
         <div className="login-card animate-scale-in">
           <div className="text-center py-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-400 mx-auto mb-4"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-turquoise-medium mx-auto mb-4"></div>
             <p className="text-gray-600">Validando token de recuperación...</p>
           </div>
         </div>
@@ -161,11 +161,11 @@ export default function ResetPassword() {
         {/* Logo Section */}
         <div className="login-logo">
           <div className="flex justify-center mb-6">
-            <div className="w-16 h-16 bg-gradient-to-br from-lime-400 to-lime-500 rounded-2xl flex items-center justify-center shadow-lg">
+            <div className="logo-container-modern">
               <img
                 src={logo}
-                alt="Fokuss Logo"
-                className="w-10 h-10 object-contain"
+                alt="Luma Logo"
+                className="w-14 h-14 object-contain"
               />
             </div>
           </div>

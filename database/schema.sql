@@ -1,7 +1,7 @@
 -- Database schema for CRM Sistema
 
-CREATE DATABASE IF NOT EXISTS fokuss;
-USE fokuss;
+CREATE DATABASE IF NOT EXISTS luma_demo;
+USE luma_demo;
 
 -- Users table
 CREATE TABLE users (
@@ -16,7 +16,7 @@ CREATE TABLE users (
   mobile VARCHAR(20),
   email VARCHAR(255) UNIQUE NOT NULL,
   password VARCHAR(255) NOT NULL,
-  has_acces_to_fokuss BOOLEAN DEFAULT FALSE,
+  has_acces_to_luma_demo BOOLEAN DEFAULT FALSE,
   has_acces_to_lumen BOOLEAN DEFAULT FALSE,
   email_verified_at TIMESTAMP NULL,
   remember_token VARCHAR(100),

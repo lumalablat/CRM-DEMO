@@ -208,7 +208,7 @@ export async function getUENDistribution(req, res) {
     const distributionQuery = `
       SELECT 
         CASE 
-          WHEN unidad_negocio = 'F' THEN 'Fokuss'
+          WHEN unidad_negocio = 'F' THEN 'Luma'
           WHEN unidad_negocio = 'L' THEN 'Lumen'
           ELSE unidad_negocio
         END as nombre,
@@ -224,7 +224,7 @@ export async function getUENDistribution(req, res) {
       
       SELECT 
         CASE 
-          WHEN unidad_negocio = 'F' THEN 'Fokuss'
+          WHEN unidad_negocio = 'F' THEN 'Luma'
           WHEN unidad_negocio = 'L' THEN 'Lumen'
           ELSE unidad_negocio
         END as nombre,
@@ -240,7 +240,7 @@ export async function getUENDistribution(req, res) {
       
       SELECT 
         CASE 
-          WHEN cash_receipts.unidad_negocio = 'F' THEN 'Fokuss'
+          WHEN cash_receipts.unidad_negocio = 'F' THEN 'Luma'
           WHEN cash_receipts.unidad_negocio = 'L' THEN 'Lumen'
           ELSE cash_receipts.unidad_negocio
         END as nombre,

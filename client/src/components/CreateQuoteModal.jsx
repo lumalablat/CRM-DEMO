@@ -4,6 +4,7 @@ import { quotesStoreService } from '../services/quotesStoreService';
 import { clientService } from '../services/api';
 import { sagQueryService } from '../services/sagQueryService';
 import ProductForm from './ProductForm';
+import NewClientModal from './NewClientModal';
 import { toast } from 'react-hot-toast';
 import { 
   FiX, 
@@ -27,6 +28,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) 
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [showNewClientModal, setShowNewClientModal] = useState(false);
   const [formData, setFormData] = useState({
     // Información del Cliente
     client_id: '',
@@ -354,6 +356,29 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) 
     }
   };
 
+  // Función para manejar la creación de un nuevo cliente
+  const handleNewClientCreated = (newClient) => {
+    console.log('✅ Nuevo cliente creado:', newClient);
+    
+    // Actualizar el formulario con el nuevo cliente
+    setFormData(prev => ({
+      ...prev,
+      client_id: newClient.id
+    }));
+    
+    // Actualizar el campo de búsqueda
+    setClientSearch(newClient.nombre);
+    
+    // Cerrar el modal de nuevo cliente
+    setShowNewClientModal(false);
+    
+    // Mostrar mensaje de éxito
+    toast.success(`Cliente "${newClient.nombre}" creado exitosamente`);
+    
+    // Recargar la lista de clientes para futuras búsquedas
+    loadOptions();
+  };
+
   // Función para validar si la información del cliente está completa
   const isClientInfoComplete = () => {
     return !!(
@@ -548,6 +573,15 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) 
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <FiUser className="inline h-4 w-4 mr-2" />
                     Nombre o Razón Social *
+                    <button
+                      type="button"
+                      onClick={() => setShowNewClientModal(true)}
+                      className="ml-2 inline-flex items-center px-2 py-1 text-xs bg-green-100 text-green-700 rounded-md hover:bg-green-200 transition-colors"
+                      title="Crear nuevo cliente"
+                    >
+                      <FiPlus className="h-3 w-3 mr-1" />
+                      Nuevo
+                    </button>
                   </label>
                   <div className="relative">
                     <input
@@ -633,7 +667,7 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) 
                     required
                   >
                     <option value="">Seleccionar...</option>
-                    <option value="F">Fokuss</option>
+                    <option value="F">Luma</option>
                     <option value="L">Lumen</option>
                   </select>
                 </div>
@@ -896,6 +930,13 @@ const CreateQuoteModal = ({ isOpen, onClose, onSuccess, duplicateData = null }) 
           </button>
         </div>
       </div>
+
+      {/* Modal de Nuevo Cliente */}
+      <NewClientModal
+        isOpen={showNewClientModal}
+        onClose={() => setShowNewClientModal(false)}
+        onClientCreated={handleNewClientCreated}
+      />
     </div>
   );
 };

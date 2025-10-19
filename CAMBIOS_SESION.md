@@ -8,7 +8,7 @@
 
 - **Backend**: Corriendo en `http://localhost:3000`
 - **Frontend**: Corriendo en `http://localhost:5173`
-- **Base de Datos**: Conectada a `fokuss` en AWS RDS
+- **Base de Datos**: Conectada a `luma_demo` en AWS RDS
 - **Configuración**: Archivo `.env` restaurado con credenciales correctas
 
 **Archivos afectados:**
@@ -142,7 +142,7 @@ router.get('/export', ordersStoreController.exportOrders);
 - ✅ Incluye todos los campos importantes
 - ✅ 2 hojas: "Pedidos" + "Información"
 - ✅ Límite de seguridad: 10,000 registros
-- ✅ Nombre de archivo con fecha: `Pedidos_Tienda_Fokuss_2025-10-09.xlsx`
+- ✅ Nombre de archivo con fecha: `Pedidos_Tienda_Luma_2025-10-09.xlsx`
 
 **Datos exportados:**
 - Consecutivo, ID Pedido, ID Cotización
@@ -365,7 +365,7 @@ LIMIT 1;
 ```
 🟢 Backend:  http://localhost:3000      ✅ Funcionando
 🟢 Frontend: http://localhost:5173      ✅ Funcionando
-🟢 Database: fokuss (AWS RDS)            ✅ Conectada
+🟢 Database: luma_demo (AWS RDS)            ✅ Conectada
 ```
 
 ### **Funcionalidades Nuevas:**
@@ -427,11 +427,11 @@ git push origin develop
 El archivo `.env` NO se sube a Git por seguridad. Si vuelves a hacer `git reset --hard`, necesitarás recrear el archivo `.env` con tus credenciales:
 
 ```env
-DB_HOST=fokuss.cw70ec2iw43w.us-east-1.rds.amazonaws.com
+DB_HOST=luma_demo.cw70ec2iw43w.us-east-1.rds.amazonaws.com
 DB_PORT=3306
 DB_USER=admin
-DB_PASSWORD=Fokuss2025*
-DB_NAME=fokuss
+DB_PASSWORD=Luma2025*
+DB_NAME=luma_demo
 JWT_SECRET=tu_secreto_super_seguro_cambialo_en_produccion_12345
 JWT_EXPIRES_IN=24h
 FRONTEND_URL=http://localhost:5173
@@ -467,7 +467,7 @@ Si tienes dudas sobre algún cambio:
 
 **Fecha de cambios:** 9 de Octubre, 2025
 **Desarrollado por:** AI Assistant (Claude)
-**Proyecto:** Fokuss CRM
+**Proyecto:** Luma CRM
 
 
 

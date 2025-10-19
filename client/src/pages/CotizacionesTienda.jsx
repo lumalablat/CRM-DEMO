@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
-import { quotesStoreService } from '../services/quotesStoreService';
+import { demoQuotesService } from '../services/demoApiService';
 import { toast } from 'react-hot-toast';
 import AdvancedFiltersQuotes from '../components/AdvancedFiltersQuotes';
 import CreateQuoteModal from '../components/CreateQuoteModal';
@@ -130,7 +130,7 @@ export default function CotizacionesTienda() {
         ...currentFilters,
         search: search.trim()
       };
-      const response = await quotesStoreService.getQuotes(params);
+      const response = await demoQuotesService.getQuotes(params);
       setCotizaciones(response.data || []);
       
       // Actualizar información de paginación
@@ -162,7 +162,7 @@ export default function CotizacionesTienda() {
 
   const loadFilterOptions = async () => {
     try {
-      const response = await quotesStoreService.getFilterOptions();
+      const response = await demoQuotesService.getFilterOptions();
       setFilterOptions({
         asesores: response.data.asesores || [],
         centrosCosto: response.data.centrosCosto || [],
@@ -181,7 +181,7 @@ export default function CotizacionesTienda() {
         search: search.trim(),
         ...currentFilters
       };
-      const response = await quotesStoreService.getStats(params);
+      const response = await demoQuotesService.getStats(params);
       setStats(response.data || { 
         total: 0, 
         convertidas: 0, 
@@ -217,7 +217,7 @@ export default function CotizacionesTienda() {
     }
 
     try {
-      await quotesStoreService.anularQuote(selectedCotizacion.id, motivoAnulacion);
+      await demoQuotesService.anularQuote(selectedCotizacion.id, motivoAnulacion);
       toast.success('Cotización anulada exitosamente');
       setShowAnularModal(false);
       setMotivoAnulacion('');
@@ -243,7 +243,7 @@ export default function CotizacionesTienda() {
     if (!confirmacion) return;
 
     try {
-      await quotesStoreService.revertirAnulacion(cotizacion.id);
+      await demoQuotesService.revertirAnulacion(cotizacion.id);
       toast.success('Anulación revertida exitosamente. La cotización volvió al estado "Nueva".');
       loadCotizaciones(searchTerm, filters);
       loadStats(searchTerm, filters);
@@ -267,7 +267,7 @@ export default function CotizacionesTienda() {
 
     try {
       toast.loading('Convirtiendo a pedido...', { id: 'convert' });
-      await quotesStoreService.convertToOrder(cotizacion.id);
+      await demoQuotesService.convertToOrder(cotizacion.id);
       toast.success('🚀 Cotización convertida a pedido exitosamente', { id: 'convert' });
       loadCotizaciones(searchTerm, filters);
       loadStats(searchTerm, filters);
@@ -399,8 +399,8 @@ export default function CotizacionesTienda() {
       
       // Cargar los datos completos de la cotización
       const [quoteResponse, productsResponse] = await Promise.all([
-        quotesStoreService.getQuote(cotizacion.id),
-        quotesStoreService.getQuoteProducts(cotizacion.id)
+        demoQuotesService.getQuote(cotizacion.id),
+        demoQuotesService.getQuoteProducts(cotizacion.id)
       ]);
       
       // Preparar datos para duplicar
@@ -446,7 +446,7 @@ export default function CotizacionesTienda() {
         )
       };
 
-      const response = await quotesStoreService.exportQuotes(params);
+      const response = await demoQuotesService.exportQuotes(params);
       
       // Crear blob y descargar archivo
       const blob = new Blob([response.data], {
@@ -456,7 +456,7 @@ export default function CotizacionesTienda() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Cotizaciones_Tienda_Fokuss_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.download = `Cotizaciones_Tienda_Luma_${new Date().toISOString().split('T')[0]}.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -482,7 +482,7 @@ export default function CotizacionesTienda() {
       toast.loading('Generando PDF...', { id: 'pdf-download' });
       
       // Llamar al servicio para generar y descargar el PDF
-      const response = await quotesStoreService.downloadQuotePDF(cotizacion.id);
+      const response = await demoQuotesService.downloadQuotePDF(cotizacion.id);
       
       // Crear blob y descargar archivo
       const blob = new Blob([response.data], {

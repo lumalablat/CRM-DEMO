@@ -1,4 +1,4 @@
--- Crear tabla entidad_origen en la base de datos fokuss
+-- Crear tabla entidad_origen en la base de datos luma_demo
 CREATE TABLE IF NOT EXISTS entidad_origen (
   id INT AUTO_INCREMENT PRIMARY KEY,
   nombre VARCHAR(100) NOT NULL UNIQUE,
